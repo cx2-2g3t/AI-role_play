@@ -1,0 +1,2471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1200, user-scalable=yes">
+    <title>受注入力 - AIトレーニングモード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ja.js"></script>
+    <style>
+        body { font-family: "Helvetica Neue", Arial, sans-serif; background-color: #f8fafc; font-size: 12px; color: #334155; min-height: 100vh; width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 6px; }
+        input, select, textarea { border: 1px solid #cbd5e1; border-radius: 4px; padding: 0 6px; font-size: 12px; outline: none; height: 26px; box-sizing: border-box; background-color: #ffffff; min-width: 0; }
+        select { padding-left: 2px !important; text-indent: 0px !important; }
+        textarea { height: auto; padding: 8px; }
+        input:focus, select:focus, textarea:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+        input[type="checkbox"], input[type="radio"] { margin: 0 4px 0 0; height: 14px; width: 14px; accent-color: #059669; cursor: pointer; vertical-align: middle; }
+        .bg-yellow-input { background-color: #fef08a !important; }
+        .bg-readonly { background-color: #f1f5f9; color: #64748b; border-color: transparent; }
+        .panel-outer { background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05); padding: 6px 8px; }
+        .legend-text { position: absolute; top: -10px; left: 12px; background-color: #ffffff; padding: 0 6px; font-size: 11px; font-weight: 600; color: #475569; line-height: 1; z-index: 10; }
+        .section-frame { border: 1px solid #e2e8f0; border-radius: 6px; margin-top: 4px; padding: 10px 6px 6px 6px; position: relative; height: 100%; box-sizing: border-box; min-width: 0; }
+        .btn-win { background-color: #ffffff; border: 1px solid #cbd5e1; color: #334155; padding: 0 12px; cursor: pointer; font-size: 11px; font-weight: 500; height: 26px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; border-radius: 4px; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05); }
+        .btn-win:hover:not(:disabled) { background-color: #f8fafc; border-color: #94a3b8; }
+        .btn-win:disabled { opacity: 0.6; cursor: not-allowed; background-color: #f1f5f9; box-shadow: none; }
+        .btn-primary { background-color: #3b82f6 !important; border-color: #2563eb !important; color: #ffffff !important; }
+        .btn-primary:hover:not(:disabled) { background-color: #2563eb !important; }
+        .btn-success { background: linear-gradient(to bottom, #10b981, #059669); border: 1px solid #047857; color: #ffffff; cursor: pointer; }
+        .btn-success:hover:not(:disabled) { background: linear-gradient(to bottom, #34d399, #10b981); }
+        @keyframes pulse-mic { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); } 70% { box-shadow: 0 0 0 10px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+        .recording { animation: pulse-mic 1.5s infinite; background-color: #ef4444 !important; border-color: #b91c1c !important; color: white !important; }
+        .chat-bubble { max-width: 80%; padding: 8px 12px; border-radius: 12px; font-size: 12px; line-height: 1.4; word-break: break-all; }
+        .chat-system { background-color: #e2e8f0; color: #334155; align-self: center; text-align: center; font-size: 10px; border-radius: 4px; padding: 4px 8px; }
+        .chat-customer { background-color: #ffffff; border: 1px solid #e2e8f0; color: #1e293b; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .chat-operator { background-color: #dbeafe; border: 1px solid #bfdbfe; color: #1e3a8a; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .label-r { text-align: right; padding-right: 8px; display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; font-weight: 500; color: #475569; }
+        .row-center { display: flex; align-items: center; min-width: 0; }
+        .gap-xs { gap: 6px; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(15,23,42,0.6); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; border-radius: 12px; max-height: 95vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+        .modal-body { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; background-color: #f1f5f9; }
+        .modal-header, .modal-footer { padding: 16px 20px; background-color: #ffffff; }
+        .modal-header { border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+        .modal-footer { border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+        .form-group { display: flex; flex-direction: column; gap: 4px; }
+        .form-group label { font-weight: bold; font-size: 11px; color: #475569; }
+        
+        .admin-card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .admin-card-title { font-size: 13px; font-weight: bold; color: #1e40af; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; border-bottom: 2px solid #e2e8f0; padding-bottom: 4px;}
+        .admin-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .admin-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        
+        @keyframes countdown-pop { 0% { transform: scale(0.5); opacity: 0; } 20% { transform: scale(1.5); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }
+        .animate-countdown { animation: countdown-pop 1s ease-in-out forwards; }
+        @keyframes pulse-slight { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+        .animate-pulse-slight { animation: pulse-slight 2s infinite ease-in-out; }
+        
+        .selected-row { background-color: #2563eb !important; color: white !important; }
+        .stripe-row:nth-child(odd):not(.selected-row) { background-color: #fef9c3; } 
+        .stripe-row:nth-child(even):not(.selected-row) { background-color: #ffffff; } 
+        .stripe-row:hover:not(.selected-row) { background-color: #f1f5f9 !important; } 
+
+        /* ★カレンダーの曜日ズレとTailwindの競合を修正 */
+        .flatpickr-day.hidden { display: inline-block !important; visibility: hidden !important; }
+        .dayContainer { justify-content: flex-start !important; }
+        .flatpickr-day { flex-basis: 14.2857143% !important; max-width: 14.2857143% !important; margin: 0 !important; box-sizing: border-box !important; }
+    </style>
+</head>
+<body>
+
+<div class="panel-outer shrink-0 bg-emerald-50 border-emerald-300 flex items-center justify-between py-2 px-4 shadow-sm relative overflow-hidden">
+    <div class="absolute right-0 top-0 h-full w-64 bg-gradient-to-l from-emerald-100 to-transparent opacity-50 pointer-events-none"></div>
+    <div class="flex items-center gap-3 relative z-10">
+        <h1 class="font-bold text-lg text-emerald-900 tracking-tight shrink-0 pr-3 border-r border-emerald-300">受注入力</h1>
+        <div class="flex items-center gap-3 bg-white px-3 py-1.5 rounded-md border border-emerald-200 shadow-sm">
+            <span class="text-xs font-bold text-slate-500">問題種類:</span>
+            <label class="flex items-center font-bold text-slate-800 cursor-pointer text-sm"><input type="radio" name="mode" value="氏名漢字" checked> 氏名漢字</label>
+            <label class="flex items-center font-bold text-slate-800 cursor-pointer text-sm"><input type="radio" name="mode" value="媒体聴取"> 媒体聴取</label>
+        </div>
+        <div class="flex items-center gap-2 bg-white px-3 py-1.5 rounded-md border border-emerald-200 shadow-sm">
+            <span class="text-xs font-bold text-slate-500">レベル:</span>
+            <select class="border-none outline-none text-sm font-bold text-emerald-700 cursor-pointer bg-transparent w-auto min-w-[120px]" id="levelSelect">
+                <option value="" selected>選択してください</option>
+                <option value="初級">🟢 初級</option>
+                <option value="中級">🟡 中級</option>
+                <option value="上級">🔴 上級</option>
+            </select>
+        </div>
+        <span id="preloadStatus" class="text-xs font-bold text-emerald-600 bg-emerald-100 px-2 py-1 rounded"></span>
+    </div>
+    <div class="flex items-center gap-3 relative z-10">
+        <button id="btnStartCall" class="btn-success px-6 py-1.5 rounded-full font-bold text-sm shadow-md transition-all transform hover:-translate-y-0.5 flex items-center gap-2" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+            AIと通話開始
+        </button>
+        <button id="btnCheckAnswer" class="btn-success px-6 py-1.5 rounded-full font-bold shadow-md flex items-center gap-2 text-[13px] animate-pulse-slight">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            答え合わせ
+        </button>
+    </div>
+</div>
+
+<div id="chatConsole" class="panel-outer shrink-0 bg-blue-50 border-blue-300 shadow-inner hidden flex-col transition-all">
+    <div class="flex justify-between items-center mb-2 pb-2 border-b border-blue-200">
+        <div class="font-bold text-blue-800 flex items-center gap-2">
+            <span class="relative flex h-3 w-3"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span><span class="relative inline-flex rounded-full h-3 w-3 bg-blue-500"></span></span>
+            通話中：お客様 (AI)
+        </div>
+        <button id="btnEndCall" class="btn-win border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 px-4 h-7 font-bold">通話終了</button>
+    </div>
+    
+    <div id="chatLogContainer" class="relative h-12 mb-3 bg-white/60 border border-blue-100 rounded shadow-inner overflow-hidden transition-all duration-300">
+        <div id="chatLog" class="absolute inset-0 p-3 overflow-y-auto flex flex-col gap-3 hidden"></div>
+        <div id="chatLogHiddenMask" class="absolute inset-0 flex items-center justify-center gap-2 bg-slate-50/90 z-10">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle><line x1="3" y1="3" x2="21" y2="21"></line></svg>
+            <span class="text-slate-500 font-bold text-xs">会話ログは非表示です</span>
+            <span class="text-slate-400 text-[10px]">（答え合わせをすると表示されます）</span>
+        </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+        <button id="btnMic" class="h-9 w-9 rounded-full bg-white border border-slate-300 flex items-center justify-center text-lg shadow-sm focus:outline-none" title="クリックして話す">🎤</button>
+        <input type="text" id="chatInput" class="flex-1 h-9 bg-white border border-slate-300 rounded-md px-3 text-sm focus:border-blue-500 outline-none" placeholder="マイクで話すか、キーボードで入力して送信...">
+        <button id="btnSend" class="btn-win btn-primary h-9 px-6 font-bold shadow-sm">返答する</button>
+    </div>
+    <div id="micStatus" class="text-[10px] text-slate-500 ml-11 mt-1 h-3"></div>
+</div>
+
+<div class="panel-outer bg-slate-50 shrink-0 border-slate-200">
+    <div class="flex items-center pl-2">
+        <div class="flex items-center pr-4 border-r border-slate-300 mr-3 gap-4 shrink-0">
+            <label class="flex items-center font-bold text-xs cursor-pointer text-slate-800"><input type="radio" name="order_mode" checked> <span class="ml-1">注文受付</span></label>
+            <label class="flex items-center text-xs cursor-pointer text-slate-600"><input type="radio" name="order_mode"> <span class="ml-1">スナッチ</span></label>
+        </div>
+        <div class="flex-1 grid grid-cols-[auto_1fr_auto] gap-2 min-w-0 pl-1">
+            <div class="flex items-center gap-xs overflow-hidden">
+                <div class="w-10 label-r shrink-0">FD</div>
+                <select class="w-24 bg-yellow-input shrink-0 px-2"><option value=""></option><option value="775">775</option><option value="116">116</option><option value="477">477</option><option value="622">622</option><option value="IVR">IVR</option></select>
+                
+                <div class="w-14 label-r shrink-0">受付日</div>
+                <input type="text" id="inputReceiptDate" class="w-[84px] bg-yellow-input shrink-0 text-center" placeholder="">
+                <input type="text" id="inputReceiptTime" class="w-12 bg-yellow-input shrink-0 text-center" placeholder="">
+                <button id="btnSetNow" class="btn-win px-2 bg-emerald-100 hover:bg-emerald-200 border-emerald-300 text-emerald-800 font-bold h-[26px]">現在</button>
+                
+                <div class="w-10 label-r shrink-0">商材</div>
+                <select id="mainProductCategory" class="w-36 bg-yellow-input shrink-0 text-slate-700 px-2">
+                    <option value="">--</option><option value="味わい惣菜">味わい惣菜</option><option value="青汁">青汁</option><option value="グルコサミン">グルコサミン</option>
+                </select>
+                
+                <label class="flex items-center ml-2 text-slate-600 font-medium cursor-pointer shrink-0"><input type="checkbox" class="mr-1"> リピーター</label>
+                
+                <div class="w-[60px] label-r shrink-0 whitespace-nowrap">媒体種類</div>
+                <select id="mainMediaCategory" class="w-28 bg-yellow-input shrink-0 text-slate-700 px-2">
+                    <option value="">--</option><option value="テレビ">テレビ</option><option value="新聞">新聞</option><option value="チラシ">チラシ</option><option value="他社同梱">他社同梱</option><option value="ポスティング">ポスティング</option><option value="休眠DM">休眠DM</option><option value="WEB">WEB</option><option value="FD登録番号から">FD登録番号から</option><option value="媒体不明">媒体不明</option>
+                </select>
+            </div>
+            <div class="flex justify-end shrink-0"><button class="btn-win w-16" id="btnMainClear">クリア</button></div>
+            
+            <div class="col-span-2 flex items-center gap-xs mt-1 overflow-hidden">
+                <div class="w-[144px] shrink-0"></div>
+                <div class="w-14 label-r shrink-0">出稿日</div>
+                <input type="text" id="mainIssueDate" class="w-[84px] bg-white shrink-0 text-center">
+                <div class="w-[92px] shrink-0"></div>
+                <div class="w-16 label-r shrink-0 pl-1">媒体番号</div>
+                <input type="text" id="mainMediaCode" class="w-16 bg-white shrink-0 pl-1">
+                <input type="text" id="mainMediaName" class="flex-1 bg-white min-w-0 px-3" readonly>
+                <div class="w-4 shrink-0"></div>
+                <button id="btnSearchMedia" class="btn-win btn-primary w-16 shadow-md shrink-0">検索</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-outer shrink-0 mb-0">
+    <div class="section-frame">
+        <span class="legend-text">コール結果</span>
+        <div class="flex gap-4 h-full">
+            <div class="flex flex-col gap-1 w-80 shrink-0">
+                <div class="flex items-center"><div class="w-24 label-r">コール結果</div>
+                    <select id="selectCallResult" class="flex-1 font-medium px-2">
+                        <option value="注文受付">注文受付</option>
+                        <option value="問合せ受付">問合せ受付</option>
+                        <option value="エスカレーション受付">エスカレーション受付</option>
+                    </select>
+                </div>
+                <div class="flex items-center">
+                    <div class="w-24 label-r text-[10px] text-slate-400">問合せカテゴリ</div>
+                    <select id="selectInquiryMain" class="w-24 mr-1 px-2" disabled>
+                        <option value=""></option>
+                        <option value="商品について">商品について</option>
+                        <option value="配送について">配送について</option>
+                        <option value="支払いについて">支払いについて</option>
+                        <option value="その他">その他</option>
+                    </select>
+                    <select id="selectInquirySub" class="flex-1 px-2" disabled>
+                        <option value=""></option>
+                        <option value="使い方">使い方</option>
+                        <option value="成分">成分</option>
+                        <option value="賞味期限">賞味期限</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex flex-col gap-1 w-auto border-l border-slate-200 pl-4 shrink-0">
+                <div class="flex items-center"><div class="label-r text-slate-400 text-[10px] w-14 shrink-0">返電日時</div><input type="text" class="w-28 bg-readonly" readonly><button class="btn-win px-2 ml-1 h-[26px] dummy-btn">...</button></div>
+                <div class="flex items-center pl-16 pt-1">
+                    <label class="flex items-center cursor-pointer text-slate-600 font-medium whitespace-nowrap"><input type="checkbox"> 至急</label>
+                    <label class="flex items-center ml-4 cursor-pointer text-slate-600 font-medium whitespace-nowrap"><input type="checkbox"> 不備</label>
+                </div>
+            </div>
+            <div class="flex-1 flex flex-col border-l border-slate-200 pl-4 min-w-0">
+                <div class="text-[11px] font-medium text-slate-500 mb-1">通話内容</div>
+                <textarea class="w-full flex-1 resize-none h-12"></textarea>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="flex-1 flex gap-2 min-h-0 mt-0">
+    <div class="w-[48%] flex flex-col gap-1 min-w-0">
+        <div class="panel-outer flex-1 flex flex-col">
+            <div class="section-frame flex-1 relative">
+                <span class="legend-text">注文主情報</span>
+                <div class="grid grid-cols-[96px_1fr] gap-y-1 pr-2 pt-1">
+                    <div class="label-r">電話番号</div>
+                    <div class="row-center">
+                        <input type="text" class="w-16 bg-yellow-input text-center"><span class="mx-2 text-slate-400">-</span>
+                        <input type="text" class="w-16 bg-yellow-input text-center"><span class="mx-2 text-slate-400">-</span>
+                        <input type="text" class="w-16 bg-yellow-input text-center">
+                        <button class="btn-win ml-auto px-4 shrink-0 dummy-btn">重複&妥当性チェック</button>
+                    </div>
+                    <div class="label-r">氏名(かな)</div>
+                    <div class="row-center gap-2">
+                        <input type="text" id="inputKanaLastName" class="w-28 bg-yellow-input shrink-0" placeholder="せい(ひらがな)">
+                        <input type="text" id="inputKanaFirstName" class="w-28 bg-yellow-input shrink-0" placeholder="めい(ひらがな)">
+                    </div>
+                    <div class="label-r">氏名</div>
+                    <div class="row-center gap-2">
+                        <input type="text" id="inputLastName" class="w-28 bg-yellow-input shrink-0" placeholder="姓(漢字)">
+                        <input type="text" id="inputFirstName" class="w-28 bg-yellow-input shrink-0" placeholder="名(漢字)">
+                        <button id="btnKanjiCheck" class="btn-win px-3 shrink-0 text-blue-700 border-blue-300 font-bold bg-blue-50 hover:bg-blue-100 transition-colors">漢字チェック</button>
+                        <label class="font-medium text-slate-500 shrink-0">性別</label>
+                        <select class="w-14 bg-yellow-input shrink-0 px-2"><option></option><option>男</option><option>女</option></select>
+                    </div>
+                    <div class="label-r">申込者</div>
+                    <div class="row-center"><select class="w-32 px-2"><option value="本人">本人</option><option value="家族">家族 (代理)</option><option value="その他">その他</option></select></div>
+                    <div class="label-r">お届け先</div><div class="row-center relative"><select class="w-32 bg-yellow-input px-2"><option>自宅</option></select></div>
+                    <div class="label-r">〒</div>
+                    <div class="row-center"><input type="text" class="w-20 bg-yellow-input mr-2 text-center"><button class="btn-win px-4 mr-2 shrink-0 dummy-btn">検索</button><span class="text-[10px] text-slate-400 whitespace-nowrap">(ハイフンなし)</span></div>
+                    <div class="label-r">都道府県</div>
+                    <div class="row-center"><select class="w-28 bg-yellow-input mr-2 px-2"><option value=""></option><option value="東京都">東京都</option><option value="大阪府">大阪府</option><option value="その他">その他</option></select><button class="btn-win px-3 shrink-0 dummy-btn">住所から郵便番号</button></div>
+                    <div class="label-r">市区郡</div><div class="row-center w-full"><input type="text" class="flex-1 bg-yellow-input mr-2"><span class="text-[10px] text-slate-400 w-20 text-right shrink-0">残り 16 文字</span></div>
+                    <div class="label-r">町名番地</div><div class="row-center w-full"><input type="text" class="flex-1 bg-yellow-input mr-2"><span class="text-[10px] text-slate-400 w-20 text-right shrink-0">残り 20 文字</span></div>
+                    <div class="label-r">建物名</div>
+                    <div class="row-center w-full"><input type="text" class="flex-1 mr-2"><label class="flex items-center text-[11px] mr-2 whitespace-nowrap cursor-pointer text-slate-600 shrink-0"><input type="checkbox"> Call拒否</label><label class="flex items-center text-[11px] whitespace-nowrap cursor-pointer text-slate-600 shrink-0"><input type="checkbox"> DM拒否</label></div>
+                    <div class="label-r">方書</div><div class="row-center w-full"><input type="text" class="flex-1"></div>
+                    <div class="label-r self-start pt-3">生年月日</div>
+                    <div class="flex items-center pt-2">
+                        <div class="flex flex-col text-[10px] leading-tight mr-2 justify-center gap-1 shrink-0"><label class="cursor-pointer flex items-center text-slate-600 whitespace-nowrap"><input type="checkbox"> 拒否</label><label class="cursor-pointer flex items-center text-slate-600 whitespace-nowrap"><input type="checkbox"> 年不明</label></div>
+                        <select class="w-16 mr-2 shrink-0 px-2"><option value="昭和">昭和</option><option value="大正">大正</option><option value="平成">平成</option></select>
+                        <input type="text" class="w-10 text-center mr-1 shrink-0"> <span class="text-slate-500 font-medium text-[11px] shrink-0">年</span>
+                        <input type="text" class="w-8 text-center mx-1 shrink-0"> <span class="text-slate-500 font-medium text-[11px] shrink-0">月</span>
+                        <input type="text" class="w-8 text-center mx-1 shrink-0"> <span class="text-slate-500 font-medium text-[11px] shrink-0">日</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-outer h-32 flex flex-col p-0 border-none bg-transparent shrink-0">
+            <div class="flex items-end pl-2 select-none">
+                <div class="bg-white border-t border-l border-r border-slate-200 rounded-t-md px-4 py-1.5 text-[11px] font-bold text-blue-600 relative z-10" style="bottom: -1px;">備考</div>
+                <div class="bg-slate-100 border-t border-l border-r border-slate-200 rounded-t-md px-4 py-1 text-[11px] text-slate-500 ml-1 cursor-pointer hover:bg-slate-200">エスカ</div>
+                <div class="bg-slate-100 border-t border-l border-r border-slate-200 rounded-t-md px-4 py-1 text-[11px] text-slate-500 ml-1 cursor-pointer hover:bg-slate-200">出稿エリア</div>
+            </div>
+            <div class="border border-slate-200 bg-white rounded-b-md rounded-tr-md p-3 flex-1 flex flex-col relative z-0 shadow-sm min-w-0">
+                <div class="flex flex-1 gap-2"><label class="w-8 text-[11px] font-medium text-slate-500 pt-1 shrink-0">備考</label><textarea class="flex-1 border-slate-300 resize-none"></textarea></div>
+                <div class="flex justify-between items-center mt-1 pl-10"><button id="btnMemoList" class="btn-win px-4 shrink-0">備考候補一覧</button><span class="text-[10px] text-slate-400 whitespace-nowrap">0 / 最大全角43文字まで</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="w-[52%] flex flex-col gap-1 min-w-0">
+        <div class="panel-outer flex-1 flex flex-col">
+            <div class="section-frame flex flex-col h-full">
+                <span class="legend-text">購入情報</span>
+                <div class="flex items-center bg-blue-50 border border-blue-100 rounded p-2 mb-2 min-w-0 mt-2">
+                    <label class="w-24 text-[11px] font-bold text-blue-800 ml-1 shrink-0">オファー(売り方)</label>
+                    <input type="text" id="mainOffer" class="flex-1 mr-4 bg-white border-blue-200 min-w-0 pl-1" readonly>
+                    <label class="flex items-center text-[11px] font-medium text-slate-600 mr-4 cursor-pointer whitespace-nowrap shrink-0"><input type="checkbox"> 全商品を表示</label>
+                    <label class="flex items-center text-[11px] font-bold text-blue-600 cursor-pointer whitespace-nowrap shrink-0"><input type="checkbox"> 減塩</label>
+                </div>
+                <div class="bg-yellow-50/50 border border-yellow-200 rounded p-2 mb-2 min-w-0">
+                    <div class="flex items-center mb-1 gap-2">
+                        <div class="w-16 label-r shrink-0">申込商品</div>
+                        <select id="selectOrderProduct" class="flex-1 bg-yellow-input min-w-0 px-2"><option value=""></option></select>
+                    </div>
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <div class="w-16 label-r shrink-0">数量</div>
+                        <select id="selectOrderQty" class="w-16 bg-yellow-input shrink-0 px-2"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+                    </div>
+                    <div class="flex items-center mt-3 px-8">
+                        <button id="btnAddProduct" class="btn-win flex-1 text-[11px] font-bold text-slate-600 h-[28px] hover:bg-slate-100 hover:text-blue-600 transition-colors">↓↓↓ 商品追加 ↓↓↓</button>
+                    </div>
+                </div>
+                <div class="border border-slate-300 rounded-md flex-1 mb-2 relative min-h-[100px] overflow-hidden flex flex-col">
+                    <div class="flex bg-slate-100 border-b border-slate-300 h-7 text-[11px] font-bold text-slate-600 items-center">
+                        <div class="w-10 border-r border-slate-300 h-full shrink-0 flex items-center justify-center">削除</div>
+                        <div class="w-16 border-r border-slate-300 px-2 h-full flex items-center justify-center shrink-0">商品CD</div>
+                        <div class="flex-1 border-r border-slate-300 px-2 h-full flex items-center justify-center min-w-0">商品名</div>
+                        <div class="w-12 border-r border-slate-300 px-2 h-full flex items-center justify-center shrink-0">数量</div>
+                        <div class="w-20 px-2 h-full flex items-center justify-center shrink-0">金額</div>
+                    </div>
+                    <div class="bg-white flex-1 overflow-y-auto"><div id="orderDetailList" class="flex flex-col"></div></div>
+                </div>
+                <div class="flex justify-between items-center bg-slate-50 p-2 rounded border border-slate-200 mt-auto flex-wrap gap-2">
+                    <div class="flex gap-2">
+                        <button id="btnClearProducts" class="btn-win px-4 text-red-600 hover:bg-red-50 hover:border-red-200 shrink-0">一括削除</button>
+                        <button class="btn-win px-4 shrink-0 dummy-btn">プレゼント変更</button>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center"><label class="text-xs font-medium text-slate-500 mr-2 whitespace-nowrap">送料</label><input type="text" id="dispShippingFee" class="w-20 text-right font-mono shrink-0 bg-white" value="¥0" readonly></div>
+                        <div class="flex items-center"><label class="text-xs font-bold text-slate-700 mr-2 whitespace-nowrap">合計金額</label><input type="text" id="dispTotalAmount" class="w-28 text-right font-mono text-lg font-bold text-slate-800 shrink-0 bg-white" value="¥0" readonly></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-outer h-[210px] shrink-0">
+            <div class="section-frame h-full flex">
+                <span class="legend-text">支払・配送情報</span>
+                <div class="w-[55%] flex flex-col gap-0.5 mt-[-4px] pr-4 shrink-0">
+                    <div class="flex items-center"><div class="w-24 label-r shrink-0">支払方法</div><select class="flex-1 bg-yellow-input min-w-0 px-2"><option value=""></option><option value="振込み">振込み</option><option value="代金引換">代金引換</option><option value="クレジットカード">クレジットカード</option></select></div>
+                    <div class="flex items-center"><div class="w-24 label-r shrink-0">発送方法</div><select class="flex-1 min-w-0 px-2"><option value=""></option></select></div>
+                    <div class="flex items-center"><div class="w-24 label-r shrink-0">お届け希望日</div><input type="text" id="inputDeliveryDate" class="flex-1 bg-white min-w-0"><button id="btnOpenDeliveryCalendar" class="btn-win px-2 ml-1 h-[26px] shrink-0">...</button></div>
+                    <div class="flex items-center"><div class="w-24 label-r shrink-0">配達時間指定</div><select class="flex-1 min-w-0 px-2"><option value="指定なし">指定なし</option><option value="午前中">午前中</option><option value="14時～16時">14時～16時</option></select></div>
+                    <div class="flex items-center"><div class="w-24 label-r shrink-0">定期サイクル</div><select class="flex-1 min-w-0 px-2"><option value=""></option></select></div>
+                    <div class="flex items-center"><div class="w-24 label-r shrink-0">定期加算日</div><select class="flex-1 min-w-0 px-2"><option value=""></option></select></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer class="panel-outer bg-white shrink-0 mt-0 flex justify-between items-center py-1">
+    <div class="flex gap-2"><button class="btn-win w-28 text-slate-600 dummy-btn">スナッチ保存</button></div>
+    <div class="flex gap-2 mx-auto transform -translate-x-10"><button class="btn-win w-28 text-slate-600 dummy-btn">問合せ保存</button></div>
+    <div class="flex items-center gap-4">
+        <div class="flex gap-2 border-r border-slate-200 pr-4">
+            <button class="btn-win w-24 text-slate-600 dummy-btn">入力チェック</button>
+            <button class="btn-win w-24 text-slate-600 dummy-btn">登録</button>
+            <button class="btn-win w-24 text-slate-600 dummy-btn">キャンセル</button>
+        </div>
+        <button id="btnOpenAdmin" class="btn-win bg-slate-100 text-slate-600 hover:bg-slate-200 h-8 px-5 rounded-full font-bold shadow-sm flex items-center gap-1">
+            ⚙️ 設定
+        </button>
+    </div>
+</footer>
+
+<div id="customAlertModal" class="modal-overlay" style="z-index: 2000;">
+    <div class="bg-white rounded-lg p-6 max-w-sm w-full mx-4 shadow-xl flex flex-col gap-4 text-center border border-slate-200">
+        <div id="customAlertMsg" class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed text-left font-medium"></div>
+        <button id="btnCustomAlertOk" class="btn-win btn-primary px-8 mx-auto mt-2">OK</button>
+    </div>
+</div>
+<div id="customConfirmModal" class="modal-overlay" style="z-index: 2000;">
+    <div class="bg-white rounded-lg p-6 max-w-sm w-full mx-4 shadow-xl flex flex-col gap-4 text-center border border-slate-200">
+        <div id="customConfirmMsg" class="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed text-left font-medium"></div>
+        <div class="flex justify-center gap-4 mt-2">
+            <button id="btnCustomConfirmCancel" class="btn-win px-6 text-slate-600">キャンセル</button>
+            <button id="btnCustomConfirmOk" class="btn-win px-8 !bg-red-600 !text-white !border-red-600 hover:!bg-red-700">OK</button>
+        </div>
+    </div>
+</div>
+
+<div id="countdownOverlay" class="modal-overlay" style="z-index: 3000;">
+    <div id="countdownText" class="text-[120px] font-black text-white drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)]"></div>
+</div>
+
+<div id="memoListModal" class="modal-overlay" style="z-index: 2000;">
+    <div class="modal-content" style="width: 780px; height: 80vh;">
+        <div class="modal-header pb-2 pt-3 px-4 bg-white border-b border-slate-200 shrink-0">
+            <div class="flex items-center gap-3">
+                <h2 class="font-bold text-base text-slate-800">備考編集</h2>
+                <div class="flex border-b-0 gap-0 shrink-0">
+                    <button id="memoTabBtnCustomer" class="px-4 py-1 text-[11px] font-bold border border-slate-300 border-r-0 rounded-l bg-blue-600 text-white">お客様希望</button>
+                    <button id="memoTabBtnComm" class="px-4 py-1 text-[11px] font-bold border border-slate-300 border-r-0 bg-white text-slate-500 hover:bg-slate-50">コミュニケ判断</button>
+                    <button id="memoTabBtnDelivery" class="px-4 py-1 text-[11px] font-bold border border-slate-300 rounded-r bg-white text-slate-500 hover:bg-slate-50">納品時必須</button>
+                </div>
+            </div>
+            <button id="btnCloseMemoList" class="text-slate-400 hover:text-slate-600 text-2xl font-bold">&times;</button>
+        </div>
+        <div class="flex flex-col flex-1 overflow-hidden bg-slate-50 min-h-0">
+            <!-- 一覧テーブル -->
+            <div class="flex-1 overflow-auto min-h-0 m-3 mb-1 border border-slate-300 rounded bg-white shadow-sm">
+                <table class="w-full text-[12px] border-collapse select-none">
+                    <thead class="bg-slate-100 sticky top-0 z-10">
+                        <tr class="text-slate-600 font-bold border-b border-slate-300">
+                            <th class="w-8 p-2 border-r border-slate-300 text-center">選択</th>
+                            <th class="w-16 p-2 border-r border-slate-300 text-left">MemoID</th>
+                            <th class="w-40 p-2 border-r border-slate-300 text-left">値</th>
+                            <th class="p-2 text-left">条件</th>
+                        </tr>
+                    </thead>
+                    <tbody id="memoListTbody" class="text-slate-700 divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+            <!-- 適用ボタン・更新ボタン -->
+            <div class="mx-3 mb-2 flex gap-2">
+                <button id="btnMemoListRefresh" class="btn-win h-8 px-4 text-xs text-slate-500 hover:bg-slate-100 shrink-0">🔄 一覧更新</button>
+                <button id="btnMemoApply" class="btn-win flex-1 h-8 bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 border border-slate-300">適用</button>
+            </div>
+            <!-- 備考テキストエリア -->
+            <div class="mx-3 mb-3 flex flex-col gap-1">
+                <div class="text-[11px] font-bold text-slate-600">備考</div>
+                <textarea id="memoEditText" class="w-full h-16 border border-slate-300 rounded p-2 text-[12px] resize-none bg-white focus:border-blue-400 outline-none"></textarea>
+                <div class="flex justify-between items-center">
+                    <span id="memoCharCount" class="text-[10px] text-slate-400">0 / 最大全角43文字まで</span>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer bg-white border-t border-slate-200 shrink-0 flex justify-end gap-3 px-4 py-2">
+            <button id="btnMemoCancel" class="btn-win px-6 text-slate-600 hover:bg-slate-100">閉じる</button>
+            <button id="btnMemoOk" class="btn-win btn-primary px-8 shadow-sm">決定</button>
+        </div>
+    </div>
+</div>
+
+<div id="passwordModal" class="modal-overlay" style="z-index: 2000;">
+    <div class="bg-white rounded-lg p-6 max-w-sm w-full mx-4 shadow-xl flex flex-col gap-4 text-center border border-slate-200">
+        <div class="text-sm font-bold text-slate-700">管理画面パスワード</div>
+        <input type="password" id="inputAdminPassword" class="h-8 border-slate-300 rounded px-2 text-center text-lg tracking-widest" placeholder="****">
+        <div class="text-red-500 text-xs hidden font-bold" id="passwordErrorMsg">パスワードが違います</div>
+        <div class="flex justify-center gap-4 mt-2">
+            <button id="btnPasswordCancel" class="btn-win px-6 text-slate-600">キャンセル</button>
+            <button id="btnPasswordOk" class="btn-win btn-primary px-8">確認</button>
+        </div>
+    </div>
+</div>
+
+<div id="mediaSearchModal" class="modal-overlay">
+    <div class="modal-content" style="width: 98vw; height: 98vh; max-width: none;">
+        <div class="modal-header bg-white border-b border-slate-200 pb-3 pt-4 px-6 shrink-0">
+            <h2 class="font-bold text-lg text-slate-800 flex items-center gap-2">媒体検索</h2>
+            <button id="btnCloseMediaSearch" class="text-slate-400 hover:text-slate-600 text-2xl font-bold transition-colors">&times;</button>
+        </div>
+        <div class="modal-body flex-1 overflow-hidden flex flex-col p-4 bg-slate-50 gap-4 min-h-0">
+            <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex gap-6 items-center shrink-0">
+                <div class="grid grid-cols-[90px_1fr] gap-x-3 gap-y-1 w-[360px] shrink-0 items-center">
+                    <div class="text-right text-[11px] font-bold text-slate-600">媒体コード</div><input type="text" id="searchMediaCode" class="w-full h-6 border-slate-300 rounded text-[11px] px-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                    <div class="text-right text-[11px] font-bold text-slate-600">媒体カテゴリ</div><select id="searchMediaCategory" class="w-full h-6 border-slate-300 rounded text-[11px] px-1 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"><option value="">すべて</option><option value="テレビ">テレビ</option><option value="新聞">新聞</option><option value="チラシ">チラシ</option><option value="他社同梱">他社同梱</option><option value="ポスティング">ポスティング</option><option value="休眠DM">休眠DM</option><option value="WEB">WEB</option><option value="FD登録番号から">FD登録番号から</option><option value="媒体不明">媒体不明</option></select>
+                    <div class="text-right text-[11px] font-bold text-slate-600">広告媒体</div><input type="text" class="w-full h-6 border-slate-300 rounded text-[11px] px-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                    <div class="text-right text-[11px] font-bold text-slate-600">番組名</div><input type="text" id="searchMediaProgram" class="w-full h-6 border-slate-300 rounded text-[11px] px-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                    <div class="text-right text-[11px] font-bold text-slate-600">局名</div><input type="text" class="w-full h-6 border-slate-300 rounded text-[11px] px-2 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+                    <div class="text-right text-[11px] font-bold text-slate-600">媒体開始日</div><div class="flex items-center gap-1"><input type="text" class="w-[84px] h-6 border-slate-300 rounded text-center text-[11px] px-1 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"><span class="text-slate-400 font-medium text-[11px]">〜</span><div class="flex items-center relative"><input type="text" id="mediaSearchEndDate" class="w-[84px] h-6 border-slate-300 rounded text-center text-[11px] px-1 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all bg-white" readonly><button id="btnOpenCalendar" class="btn-win px-2 ml-1 h-6" title="カレンダーを表示">...</button></div></div>
+                    <div class="text-right text-[11px] font-bold text-slate-600">商品(商材)</div><select id="searchProductCategory" class="w-full h-6 border-slate-300 rounded text-[11px] px-1 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"><option value="">すべて</option><option value="味わい惣菜">味わい惣菜</option><option value="青汁">青汁</option><option value="グルコサミン">グルコサミン</option></select>
+                </div>
+                <div class="flex items-center gap-3 ml-4">
+                    <button id="btnExecSearch" class="btn-win btn-primary h-[50px] w-[100px] rounded-lg shadow-md flex flex-col items-center justify-center gap-1 transition-transform hover:-translate-y-0.5"><span class="font-bold text-[12px] tracking-widest">検索</span></button>
+                    <button id="btnSelectRecentMedia" class="btn-win bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100 h-[50px] w-[110px] rounded-lg shadow-sm flex flex-col items-center justify-center gap-1 font-bold transition-all text-center leading-tight"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span class="text-[11px]">直近の媒体<br>を選択</span></button>
+                </div>
+            </div>
+            <div class="flex-1 min-h-0 overflow-auto border border-slate-200 rounded-xl bg-white relative shadow-sm">
+                <table class="w-full text-[12px] border-collapse whitespace-nowrap min-w-max select-none">
+                    <thead class="bg-slate-100 sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                        <tr class="text-slate-600 font-bold border-b border-slate-200">
+                            <th class="p-2.5 text-left font-bold">日付</th>
+                            <th class="p-2.5 text-left font-bold">開始時間</th>
+                            <th class="p-2.5 text-left font-bold">終了時間</th>
+                            <th class="p-2.5 text-left font-bold">局</th>
+                            <th class="p-2.5 text-left font-bold">番組名</th>
+                            <th class="p-2.5 text-left font-bold">商材</th>
+                            <th class="p-2.5 text-left font-bold">媒体カテゴリ</th>
+                            <th class="p-2.5 text-left font-bold">売り方</th>
+                            <th class="p-2.5 text-left font-bold">媒体コード</th>
+                            <th class="p-2.5 text-left font-bold">詳細時間</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mediaSearchResultTbody" class="text-slate-700 divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="modal-footer bg-slate-50 justify-end gap-3 px-6 py-4 border-t border-slate-200 shrink-0">
+            <button id="btnCancelMediaSearch" class="btn-win px-6 h-9 rounded-lg font-bold text-slate-600 hover:bg-slate-200 transition-colors">キャンセル</button>
+            <button id="btnSelectMedia" class="btn-win btn-primary px-8 h-9 rounded-lg font-bold shadow-md hover:shadow-lg transition-all" disabled>選択して反映</button>
+        </div>
+    </div>
+</div>
+
+<div id="adminModal" class="modal-overlay">
+    <div class="modal-content" style="width: 880px; height: 90vh;">
+        <div class="modal-header pb-0 border-b-0 flex-col items-stretch px-0">
+            <div class="flex justify-between items-center px-6 pb-2">
+                <h2 class="font-bold text-lg text-slate-800 flex items-center gap-2">⚙️ 問題・データ管理</h2>
+                <button id="btnCloseAdmin" class="text-slate-400 hover:text-slate-600 text-2xl font-bold">&times;</button>
+            </div>
+            <div class="flex border-b border-slate-200 px-6 shrink-0">
+                <button id="tabBtnScenario" class="px-4 py-2 text-sm font-bold border-b-2 border-blue-600 text-blue-600 transition-colors focus:outline-none">問題追加</button>
+                <button id="tabBtnMedia" class="px-4 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition-colors focus:outline-none">媒体データの管理</button>
+                <button id="tabBtnProduct" class="px-4 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition-colors focus:outline-none">商品管理</button>
+                <button id="tabBtnCharacter" class="px-4 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition-colors focus:outline-none">キャラクター管理</button>
+            </div>
+        </div>
+        
+        <div class="modal-body !pt-4" id="adminForm">
+            <div id="tabContentScenario" class="flex flex-col gap-4">
+                <div class="admin-card">
+                    <div class="admin-card-title">1. 基本設定</div>
+                    <div class="bg-blue-50 border border-blue-200 rounded p-2 mb-3 text-[11px] text-blue-800">
+                        <div class="font-bold mb-1">📝 入力ガイド</div>
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                            <div><span class="font-bold">氏名漢字モード:</span> かな・漢字を入力。媒体欄は空欄でOK。</div>
+                            <div><span class="font-bold">媒体聴取モード:</span> 媒体種類・商材・媒体コードを入力。氏名欄は空欄でOK。</div>
+                            <div class="col-span-2 mt-0.5"><span class="font-bold text-red-700">※ モード・難易度は必ず選択してください。</span>第一声・プロフィールも入力して保存します。</div>
+                        </div>
+                    </div>
+                    <div class="admin-grid-4">
+                        <div class="form-group"><label>モード</label><select id="admMode" class="h-8 border-slate-300 rounded"><option value="氏名漢字">氏名漢字</option><option value="媒体聴取">媒体聴取</option></select></div>
+                        <div class="form-group"><label>難易度</label><select id="admLevel" class="h-8 border-slate-300 rounded"><option value="初級">初級</option><option value="中級">中級</option><option value="上級">上級</option></select></div>
+                        <div class="form-group"><label>正解 姓 (かな)</label><input type="text" id="admKanaLast" class="h-8 border-slate-300 rounded px-2" placeholder="よみ（姓）"></div>
+                        <div class="form-group"><label>正解 名 (かな)</label><input type="text" id="admKanaFirst" class="h-8 border-slate-300 rounded px-2" placeholder="よみ（名）"></div>
+                        <div class="form-group"><label>正解 姓 (漢字)</label><input type="text" id="admCorrectLast" class="h-8 border-slate-300 rounded px-2" placeholder="姓（漢字）"></div>
+                        <div class="form-group"><label>正解 名 (漢字)</label><input type="text" id="admCorrectFirst" class="h-8 border-slate-300 rounded px-2" placeholder="名（漢字）"></div>
+                        <div class="form-group"><label>正解 媒体種類</label>
+                            <select id="admCorrectMedia" class="h-8 border-slate-300 rounded">
+                                <option value="">--</option>
+                                <option value="テレビ">テレビ</option>
+                                <option value="新聞">新聞</option>
+                                <option value="チラシ">チラシ</option>
+                                <option value="他社同梱">他社同梱</option>
+                                <option value="ポスティング">ポスティング</option>
+                                <option value="休眠DM">休眠DM</option>
+                                <option value="WEB">WEB</option>
+                                <option value="FD登録番号から">FD登録番号から</option>
+                                <option value="媒体不明">媒体不明</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>正解 商材</label>
+                            <select id="admCorrectProduct" class="h-8 border-slate-300 rounded">
+                                <option value="">--</option>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>正解 媒体コード</label><input type="text" id="admCorrectMediaCode" class="h-8 border-slate-300 rounded px-2" placeholder=""></div>
+                    </div>
+                </div>
+                <div class="admin-card">
+                    <div class="flex justify-between items-center mb-2 border-b-2 border-slate-200 pb-2">
+                        <div class="admin-card-title border-none !mb-0 text-green-700">2. 声の精密設定</div>
+                        <div class="flex items-center gap-3">
+                            <button id="btnTestVoice" class="btn-win px-3 text-xs bg-blue-50 text-blue-700 border-blue-300 font-bold hover:bg-blue-100 flex items-center gap-1 shadow-sm">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                                テスト再生
+                            </button>
+                            <select id="uiPreset" class="h-8 border-slate-300 rounded text-sm bg-emerald-50 text-emerald-800 font-bold px-2 cursor-pointer shadow-sm">
+                                <option value="">▼ キャラクターを読み込む</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="admin-grid-2 mb-3 mt-3">
+                        <div class="form-group">
+                            <label>ベースとなる声の種類</label>
+                            <select id="uiVoiceModel" class="h-8 border-slate-300 rounded px-1">
+                                <optgroup label="女性の声">
+                                    <option value="Leda|woman">👩 Leda (標準的で聞き取りやすい)</option>
+                                    <option value="Aoede|woman">👩 Aoede (少し低めで落ち着いた声)</option>
+                                    <option value="Kore|woman">👩 Kore (若々しくハキハキした声)</option>
+                                    <option value="Callirrhoe|woman">👩 Callirrhoe (柔らかく優しい声)</option>
+                                    <option value="Autonoe|woman">👩 Autonoe (明るく元気な声)</option>
+                                    <option value="Despina|woman">👩 Despina (かすれ気味の年配の声)</option>
+                                    <option value="Erinome|woman">👩 Erinome (ゆっくりとしたおばあちゃんの声)</option>
+                                    <option value="Laomedeia|woman">👩 Laomedeia (優しく穏やかな老婦人の声)</option>
+                                    <option value="Algieba|woman">👩 Algieba (少し甲高いおばあちゃんの声)</option>
+                                </optgroup>
+                                <optgroup label="男性の声">
+                                    <option value="Charon|man">👨 Charon (渋くて落ち着いたおじいちゃん)</option>
+                                    <option value="Orus|man">👨 Orus (標準的でクリアな声)</option>
+                                    <option value="Fenrir|man">👨 Fenrir (少し高めで軽い声)</option>
+                                    <option value="Zephyr|man">👨 Zephyr (低く響くような声)</option>
+                                    <option value="Puck|man">👨 Puck (少し甲高い声)</option>
+                                    <option value="Iapetus|man">👨 Iapetus (低くしゃがれたおじいちゃんの声)</option>
+                                    <option value="Umbriel|man">👨 Umbriel (ゆったりとした重みのある声)</option>
+                                    <option value="Algenib|man">👨 Algenib (少し線の細い老紳士の声)</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>想定年齢</label>
+                            <select id="uiAge" class="h-8 border-slate-300 rounded px-1">
+                                <option value="in their 60s">60歳代</option>
+                                <option value="in their 70s" selected>70歳代</option>
+                                <option value="in their 80s">80歳代</option>
+                                <option value="in their 90s">90歳代</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>声質・状態</label>
+                            <select id="uiQuality" class="h-8 border-slate-300 rounded px-1">
+                                <option value="gentle and natural">標準 (gentle and natural)</option>
+                                <option value="frail and weak">弱々しい (frail and weak)</option>
+                                <option value="husky and raspy">かすれ声 (husky and raspy)</option>
+                                <option value="clear and crisp">ハキハキ (clear and crisp)</option>
+                                <option value="deep and resonant">低く響く (deep and resonant)</option>
+                                <option value="soft-spoken">柔らかい (soft-spoken)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>感情・ペース</label>
+                            <select id="uiEmotion" class="h-8 border-slate-300 rounded px-1">
+                                <option value="at a normal pace">標準 (at a normal pace)</option>
+                                <option value="slowly and carefully">ゆっくり慎重に (slowly and carefully)</option>
+                                <option value="extremely slowly">極めてゆっくり (extremely slowly)</option>
+                                <option value="quickly and impatiently">早口でせっかち (quickly and impatiently)</option>
+                                <option value="confusedly and ramblingly">混乱してとりとめなく (confusedly and ramblingly)</option>
+                                <option value="cheerfully">明るく元気 (cheerfully)</option>
+                                <option value="angrily">怒り気味に (angrily)</option>
+                                <option value="suspiciously">疑い深く (suspiciously)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>声のトッピング（高齢者向け）</label>
+                        <div class="flex flex-wrap gap-x-4 gap-y-1.5 mt-1 bg-slate-50 p-2 border rounded text-[11px]">
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraCough" class="mr-1"> 咳き込む</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraHusky" class="mr-1"> かすれ声</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraTremble" class="mr-1"> 声が震える</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraThroat" class="mr-1"> 咳払いする</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraBreath" class="mr-1"> 息切れがある</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraWhisper" class="mr-1"> 小声で話す</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraPause" class="mr-1"> 言葉に詰まる・間が長い</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraStutter" class="mr-1"> どもる・言い淀む</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraSlow" class="mr-1"> 非常にゆっくり話す</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraRepeat" class="mr-1"> 同じことを繰り返す</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraRehear" class="mr-1"> 聞き返すことが多い</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraDeaf" class="mr-1"> 耳が遠い・聞こえにくそう</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraForget" class="mr-1"> 話が脱線する</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraConfuse" class="mr-1"> 数字や名前を言い間違える</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraFamily" class="mr-1"> 家族に確認しようとする</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraPhone" class="mr-1"> 電話操作に不慣れ</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraMutter" class="mr-1"> 独り言・つぶやきが多い</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraSigh" class="mr-1"> ため息をつく</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraAccent" class="mr-1"> 地方の訛りがある</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraFormal" class="mr-1"> 丁寧すぎる言い回し</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraLoud" class="mr-1"> 大きな声で話す</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraCall" class="mr-1"> 電話口で名前を呼びかける</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraLaugh" class="mr-1"> 笑いながら話す</label>
+                            <label class="flex items-center cursor-pointer"><input type="checkbox" id="uiExtraClick" class="mr-1"> 舌打ち・不満を漏らす</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="admin-card">
+                    <div class="admin-card-title text-purple-700">3. プロフィール設定</div>
+                    <div class="form-group mb-4">
+                        <label>第一声</label>
+                        <textarea id="uiFirstLine" rows="2" class="text-sm p-2 border-slate-300 rounded"></textarea>
+                    </div>
+                    <div class="admin-grid-2">
+                        <div class="form-group"><label>目的</label><textarea id="uiPurpose" rows="2" class="text-sm border-slate-300 rounded"></textarea></div>
+                        <div class="form-group"><label>背景</label><textarea id="uiSituation" rows="2" class="text-sm border-slate-300 rounded"></textarea></div>
+                        <div class="form-group"><label>性格</label><textarea id="uiPersonality" rows="2" class="text-sm border-slate-300 rounded"></textarea></div>
+                        <div class="form-group"><label>癖</label><textarea id="uiHabits" rows="2" class="text-sm border-slate-300 rounded"></textarea></div>
+                        <div class="form-group"><label>一人称</label><input type="text" id="uiPronoun" class="h-8 text-sm border-slate-300 rounded"></div>
+                        <div class="form-group"><label>語尾</label><input type="text" id="uiEnding" class="h-8 text-sm border-slate-300 rounded"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tabContentMedia" class="hidden flex flex-col gap-4 h-full">
+                <div class="admin-card shrink-0">
+                    <div class="flex justify-between items-center border-b border-slate-200 pb-2 mb-2">
+                        <div class="admin-card-title border-none !pb-0 !mb-0">媒体データの追加・更新</div>
+                        <div class="flex gap-4 text-sm font-medium">
+                            <label class="flex items-center cursor-pointer text-slate-700"><input type="radio" name="mediaInputType" value="single" checked class="mr-1"> 個別登録</label>
+                            <label class="flex items-center cursor-pointer text-slate-700"><input type="radio" name="mediaInputType" value="bulk" class="mr-1"> エクセルから一括</label>
+                        </div>
+                    </div>
+                    <div id="mediaSingleForm">
+                        <div class="grid grid-cols-4 gap-3">
+                            <div class="form-group"><label>媒体コード (必須)</label><input type="text" id="admMediaCode" class="h-8 border-slate-300 rounded px-2 font-bold text-blue-700 bg-blue-50"></div>
+                            <div class="form-group"><label>媒体カテゴリ</label><select id="admMediaCategory" class="h-8 border-slate-300 rounded"><option value="テレビ">テレビ</option><option value="新聞">新聞</option><option value="チラシ">チラシ</option><option value="他社同梱">他社同梱</option><option value="ポスティング">ポスティング</option><option value="休眠DM">休眠DM</option><option value="WEB">WEB</option><option value="FD登録番号から">FD登録番号から</option><option value="媒体不明">媒体不明</option></select></div>
+                            <div class="form-group"><label>局名/媒体名</label><input type="text" id="admMediaStation" class="h-8 border-slate-300 rounded px-2"></div>
+                            <div class="form-group"><label>番組名</label><input type="text" id="admMediaProgram" class="h-8 border-slate-300 rounded px-2"></div>
+                            <div class="form-group"><label>商材</label><select id="admMediaProduct" class="h-8 border-slate-300 rounded"><option value="味わい惣菜">味わい惣菜</option><option value="青汁">青汁</option><option value="グルコサミン">グルコサミン</option></select></div>
+                            <div class="form-group"><label>出稿日</label><input type="text" id="admMediaDate" class="h-8 border-slate-300 rounded px-2" placeholder="YYYY/M/D"></div>
+                            <div class="form-group"><label>開始時間</label><input type="text" id="admMediaStartTime" class="h-8 border-slate-300 rounded px-2"></div>
+                            <div class="form-group"><label>終了時間</label><input type="text" id="admMediaEndTime" class="h-8 border-slate-300 rounded px-2"></div>
+                            <div class="form-group"><label>売り方(オファー)</label><input type="text" id="admMediaOffer" class="h-8 border-slate-300 rounded px-2"></div>
+                            <div class="form-group"><label>詳細時間</label><input type="text" id="admMediaDetailTime" class="h-8 border-slate-300 rounded px-2"></div>
+                        </div>
+                        <div class="flex justify-end mt-3 gap-2">
+                            <button id="btnAdminClearMedia" class="btn-win px-6 text-xs hover:bg-slate-100">クリア</button>
+                            <button id="btnAdminSingleMediaApply" class="btn-win btn-primary px-6 text-xs">↓ 一覧に反映</button>
+                        </div>
+                    </div>
+                    <div id="mediaBulkForm" class="hidden flex-col gap-2">
+                        <div class="text-xs text-slate-500 mb-1">※エクセルからコピーして貼り付けてください。<br>列: 媒体コード、媒体カテゴリ、局名/媒体名、番組名、商材、日付(出稿日)、開始時間、終了時間、売り方(オファー)、詳細時間</div>
+                        <textarea id="admMediaBulkInput" class="w-full h-24 border border-slate-300 rounded p-2 text-[11px] whitespace-pre" placeholder="82011&#9;チラシ&#9;読売新聞&#9;-&#9;味わい惣菜&#9;2026/04/14&#9;-&#9;-&#9;1000円お試し&#9;-"></textarea>
+                        <div class="flex justify-end mt-1">
+                            <button id="btnAdminBulkMediaApply" class="btn-win btn-primary px-6 text-xs">↓ 一覧に一括反映</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="admin-card flex-1 flex flex-col min-h-0">
+                    <div class="admin-card-title border-b border-slate-200 pb-2 mb-2">現在の媒体データ一覧</div>
+                    <div class="overflow-y-auto flex-1 border border-slate-200 rounded">
+                        <table class="w-full text-[11px] whitespace-nowrap">
+                            <thead class="bg-slate-100 sticky top-0 z-10 shadow-sm">
+                                <tr class="text-slate-600"><th class="p-2 border-b text-left">コード</th><th class="p-2 border-b text-left">カテゴリ</th><th class="p-2 border-b text-left">局名/媒体名</th><th class="p-2 border-b text-left">番組名</th><th class="p-2 border-b text-left">商材</th><th class="p-2 border-b text-left">日付</th><th class="p-2 border-b text-center">操作</th></tr>
+                            </thead>
+                            <tbody id="adminMediaListTbody" class="text-slate-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ★ 商品管理タブ -->
+            <div id="tabContentProduct" class="hidden flex flex-col gap-4 h-full">
+                <div class="admin-card shrink-0">
+                    <div class="flex justify-between items-center border-b border-slate-200 pb-2 mb-3">
+                        <div class="admin-card-title border-none !pb-0 !mb-0">商品データの追加・更新</div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-3">
+                        <div class="form-group"><label>商材カテゴリ (必須)</label><select id="admProdCategory" class="h-8 border-slate-300 rounded"></select></div>
+                        <div class="form-group"><label>商品コード (必須)</label><input type="text" id="admProdCode" class="h-8 border-slate-300 rounded px-2 font-bold text-blue-700 bg-blue-50"></div>
+                        <div class="form-group col-span-2"><label>商品名</label><input type="text" id="admProdName" class="h-8 border-slate-300 rounded px-2"></div>
+                        <div class="form-group"><label>単価（円）</label><input type="number" id="admProdPrice" class="h-8 border-slate-300 rounded px-2" placeholder="4500"></div>
+                        <div class="form-group"><label>送料（円）</label><input type="number" id="admProdShipping" class="h-8 border-slate-300 rounded px-2" placeholder="500"></div>
+                        <div class="form-group"><label>送料無料 数量以上</label><input type="number" id="admProdFreeShipping" class="h-8 border-slate-300 rounded px-2" placeholder="2"></div>
+                        <div class="form-group"><label>数量上限</label><input type="number" id="admProdMaxQty" class="h-8 border-slate-300 rounded px-2" placeholder="空欄=無制限"></div>
+                        <div class="form-group"><label>並び順</label><input type="number" id="admProdSortOrder" class="h-8 border-slate-300 rounded px-2" placeholder="1（小さい順）"></div>
+                    </div>
+                    <div class="mt-3 border border-slate-200 rounded p-3 bg-slate-50">
+                        <div class="flex justify-between items-center mb-2">
+                            <div class="text-xs font-bold text-slate-600">自動追加アイテム（値引き・プレゼント等）</div>
+                            <button id="btnAddAutoItem" class="btn-win px-3 text-xs bg-blue-50 text-blue-700 border-blue-300 font-bold hover:bg-blue-100">＋ 追加</button>
+                        </div>
+                        <div id="autoItemList" class="flex flex-col gap-2"></div>
+                    </div>
+                    <div class="flex justify-end mt-3 gap-2">
+                        <button id="btnAdminClearProduct" class="btn-win px-6 text-xs hover:bg-slate-100">クリア</button>
+                        <button id="btnAdminProductApply" class="btn-win btn-primary px-6 text-xs">↓ 一覧に反映</button>
+                    </div>
+                </div>
+                <div class="admin-card flex-1 flex flex-col min-h-0">
+                    <div class="admin-card-title border-b border-slate-200 pb-2 mb-2">現在の商品データ一覧</div>
+                    <div class="overflow-y-auto flex-1 border border-slate-200 rounded">
+                        <table class="w-full text-[11px] whitespace-nowrap">
+                            <thead class="bg-slate-100 sticky top-0 z-10 shadow-sm">
+                                <tr class="text-slate-600"><th class="p-2 border-b text-left">カテゴリ</th><th class="p-2 border-b text-left">コード</th><th class="p-2 border-b text-left">商品名</th><th class="p-2 border-b text-right">単価</th><th class="p-2 border-b text-right">送料</th><th class="p-2 border-b text-left">自動追加</th><th class="p-2 border-b text-center">操作</th></tr>
+                            </thead>
+                            <tbody id="adminProductListTbody" class="text-slate-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ★ キャラクター管理タブ -->
+            <div id="tabContentCharacter" class="hidden flex flex-col gap-4 h-full">
+                <div class="admin-card shrink-0">
+                    <div class="flex justify-between items-center border-b border-slate-200 pb-2 mb-3">
+                        <div class="admin-card-title border-none !pb-0 !mb-0">キャラクターテンプレートの追加・更新</div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-3">
+                        <div class="form-group"><label>テンプレートID</label><input type="text" id="admCharKey" class="h-8 border-slate-300 rounded px-2 font-mono text-slate-500 bg-slate-100" readonly placeholder="保存時に自動付与"></div>
+                        <div class="form-group col-span-3"><label>表示名</label><input type="text" id="admCharName" class="h-8 border-slate-300 rounded px-2" placeholder="👵 おっとりおばあちゃん (80代)"></div>
+                        <div class="form-group col-span-2"><label>声モデル</label>
+                            <select id="admCharVoiceModel" class="h-8 border-slate-300 rounded px-1">
+                                <optgroup label="女性の声">
+                                    <option value="Leda|woman">👩 Leda (標準的で聞き取りやすい)</option>
+                                    <option value="Aoede|woman">👩 Aoede (少し低めで落ち着いた声)</option>
+                                    <option value="Kore|woman">👩 Kore (若々しくハキハキした声)</option>
+                                    <option value="Callirrhoe|woman">👩 Callirrhoe (柔らかく優しい声)</option>
+                                    <option value="Autonoe|woman">👩 Autonoe (明るく元気な声)</option>
+                                    <option value="Despina|woman">👩 Despina (かすれ気味の年配の声)</option>
+                                    <option value="Erinome|woman">👩 Erinome (ゆっくりとしたおばあちゃんの声)</option>
+                                    <option value="Laomedeia|woman">👩 Laomedeia (優しく穏やかな老婦人の声)</option>
+                                    <option value="Algieba|woman">👩 Algieba (少し甲高いおばあちゃんの声)</option>
+                                </optgroup>
+                                <optgroup label="男性の声">
+                                    <option value="Charon|man">👨 Charon (渋くて落ち着いたおじいちゃん)</option>
+                                    <option value="Orus|man">👨 Orus (標準的でクリアな声)</option>
+                                    <option value="Fenrir|man">👨 Fenrir (少し高めで軽い声)</option>
+                                    <option value="Zephyr|man">👨 Zephyr (低く響くような声)</option>
+                                    <option value="Puck|man">👨 Puck (少し甲高い声)</option>
+                                    <option value="Iapetus|man">👨 Iapetus (低くしゃがれたおじいちゃんの声)</option>
+                                    <option value="Umbriel|man">👨 Umbriel (ゆったりとした重みのある声)</option>
+                                    <option value="Algenib|man">👨 Algenib (少し線の細い老紳士の声)</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        <div class="form-group"><label>想定年齢</label>
+                            <select id="admCharAge" class="h-8 border-slate-300 rounded px-1">
+                                <option value="in their 60s">60歳代</option><option value="in their 70s" selected>70歳代</option><option value="in their 80s">80歳代</option><option value="in their 90s">90歳代</option>
+                            </select>
+                        </div>
+                        <div class="form-group"></div>
+                        <div class="form-group"><label>声質・状態</label>
+                            <select id="admCharQuality" class="h-8 border-slate-300 rounded px-1">
+                                <option value="gentle and natural">標準 (gentle and natural)</option>
+                                <option value="frail and weak">弱々しい (frail and weak)</option>
+                                <option value="husky and raspy">かすれ声 (husky and raspy)</option>
+                                <option value="clear and crisp">ハキハキ (clear and crisp)</option>
+                                <option value="deep and resonant">低く響く (deep and resonant)</option>
+                                <option value="soft-spoken">柔らかい (soft-spoken)</option>
+                            </select>
+                        </div>
+                        <div class="form-group col-span-2"><label>感情・ペース</label>
+                            <select id="admCharEmotion" class="h-8 border-slate-300 rounded px-1">
+                                <option value="at a normal pace">標準 (at a normal pace)</option>
+                                <option value="slowly and carefully">ゆっくり慎重に (slowly and carefully)</option>
+                                <option value="extremely slowly">極めてゆっくり (extremely slowly)</option>
+                                <option value="quickly and impatiently">早口でせっかち (quickly and impatiently)</option>
+                                <option value="confusedly and ramblingly">混乱してとりとめなく (confusedly and ramblingly)</option>
+                                <option value="cheerfully">明るく元気 (cheerfully)</option>
+                                <option value="angrily">怒り気味に (angrily)</option>
+                                <option value="suspiciously">疑い深く (suspiciously)</option>
+                            </select>
+                        </div>
+                        <div class="form-group"></div>
+                        <div class="form-group col-span-4">
+                            <label>声のトッピング（高齢者向け）</label>
+                            <div class="flex flex-wrap gap-x-4 gap-y-1.5 mt-1 bg-slate-50 p-2 border rounded text-[11px]">
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraCough" class="mr-1"> 咳き込む</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraHusky" class="mr-1"> かすれ声</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraTremble" class="mr-1"> 声が震える</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraThroat" class="mr-1"> 咳払いする</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraBreath" class="mr-1"> 息切れがある</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraWhisper" class="mr-1"> 小声で話す</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraPause" class="mr-1"> 言葉に詰まる・間が長い</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraStutter" class="mr-1"> どもる・言い淀む</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraSlow" class="mr-1"> 非常にゆっくり話す</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraRepeat" class="mr-1"> 同じことを繰り返す</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraRehear" class="mr-1"> 聞き返すことが多い</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraDeaf" class="mr-1"> 耳が遠い・聞こえにくそう</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraForget" class="mr-1"> 話が脱線する</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraConfuse" class="mr-1"> 数字や名前を言い間違える</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraFamily" class="mr-1"> 家族に確認しようとする</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraPhone" class="mr-1"> 電話操作に不慣れ</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraMutter" class="mr-1"> 独り言・つぶやきが多い</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraSigh" class="mr-1"> ため息をつく</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraAccent" class="mr-1"> 地方の訛りがある</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraFormal" class="mr-1"> 丁寧すぎる言い回し</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraLoud" class="mr-1"> 大きな声で話す</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraCall" class="mr-1"> 電話口で名前を呼びかける</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraLaugh" class="mr-1"> 笑いながら話す</label>
+                                <label class="flex items-center cursor-pointer"><input type="checkbox" id="admCharExtraClick" class="mr-1"> 舌打ち・不満を漏らす</label>
+                            </div>
+                        </div>
+                        <div class="form-group"><label>一人称</label><input type="text" id="admCharPronoun" class="h-8 border-slate-300 rounded px-2" placeholder="私"></div>
+                        <div class="form-group"><label>語尾</label><input type="text" id="admCharEnding" class="h-8 border-slate-300 rounded px-2" placeholder="〜ですよ"></div>
+                        <div class="form-group col-span-4"><label>第一声</label><textarea id="admCharFirstLine" rows="2" class="text-sm border-slate-300 rounded p-2"></textarea></div>
+                        <div class="form-group col-span-2"><label>目的</label><textarea id="admCharPurpose" rows="2" class="text-sm border-slate-300 rounded p-2"></textarea></div>
+                        <div class="form-group col-span-2"><label>背景</label><textarea id="admCharSituation" rows="2" class="text-sm border-slate-300 rounded p-2"></textarea></div>
+                        <div class="form-group col-span-2"><label>性格</label><textarea id="admCharPersonality" rows="2" class="text-sm border-slate-300 rounded p-2"></textarea></div>
+                        <div class="form-group col-span-2"><label>癖</label><textarea id="admCharHabits" rows="2" class="text-sm border-slate-300 rounded p-2"></textarea></div>
+                    </div>
+                    <div class="flex justify-end mt-3 gap-2">
+                        <button id="btnAdminClearCharacter" class="btn-win px-6 text-xs hover:bg-slate-100">クリア</button>
+                        <button id="btnAdminCharacterApply" class="btn-win btn-primary px-6 text-xs">↓ 一覧に反映</button>
+                    </div>
+                </div>
+                <div class="admin-card flex-1 flex flex-col min-h-0">
+                    <div class="admin-card-title border-b border-slate-200 pb-2 mb-2">現在のキャラクター一覧</div>
+                    <div class="overflow-y-auto flex-1 border border-slate-200 rounded">
+                        <table class="w-full text-[11px] whitespace-nowrap">
+                            <thead class="bg-slate-100 sticky top-0 z-10 shadow-sm">
+                                <tr class="text-slate-600"><th class="p-2 border-b text-left">ID</th><th class="p-2 border-b text-left">表示名</th><th class="p-2 border-b text-left">声モデル</th><th class="p-2 border-b text-left">年齢</th><th class="p-2 border-b text-left">第一声（冒頭）</th><th class="p-2 border-b text-center">操作</th></tr>
+                            </thead>
+                            <tbody id="adminCharacterListTbody" class="text-slate-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <div class="modal-footer shrink-0">
+            <div class="flex items-center justify-end w-full gap-2">
+                <span id="admSaveStatus" class="text-emerald-600 font-bold text-sm mr-2"></span>
+                <button id="btnCancelAdmin" class="btn-win px-4 hover:bg-slate-200">閉じる</button>
+                <button id="btnSaveAdmin" class="btn-win btn-primary px-8 shadow-md">保存する</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // ★ ユーザー設定エリア
+    // ==========================================   
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxegUig0Mc6L5LNxS4DwC30xWqflEh3z0LIrh1DmLDjfyzWLr2EEJuixl92iAZ8mI2u0A/exec";
+    const ADMIN_PASSWORD = "0000";
+
+    // ==========================================
+    // ★ グローバル変数・状態管理
+    // ==========================================
+    let mediaMasterData = [
+        { code: "41099", category: "テレビ", station: "サンテレビ", program: "週末移住", product: "味わい惣菜", date: "2026/4/13", startTime: "10:00", endTime: "10:30", offer: "初回半額", detailTime: "10:15" },
+        { code: "82011", category: "チラシ", station: "読売新聞", program: "-", product: "味わい惣菜", date: "2026/4/14", startTime: "-", endTime: "-", offer: "1000円お試し", detailTime: "-" },
+        { code: "90001", category: "休眠DM", station: "春の特別号", program: "-", product: "味わい惣菜", date: "2026/4/1", startTime: "-", endTime: "-", offer: "特別優待", detailTime: "-" }
+    ];
+    let productMasterData = [
+        { category: "味わい惣菜", code: "S001", name: "味わい惣菜15食セット", price: 4500, shippingFee: 500, freeShippingThreshold: 2, autoAddItems: [] }
+    ];
+    let scenarios = {
+        "氏名漢字": {
+            "初級": [{ correctLastName: "中嶋", correctFirstName: "陽子", correctKanaLastName: "なかじま", correctKanaFirstName: "ようこ", voiceName: "Leda", voicePrefix: "Say with a gentle and natural, at a normal pace voice of a Japanese woman in their 80s:", textStyle: "回答の文頭で「ええと」などの言葉は極力省いて、すぐに本題を答えてください。", profile: "氏名：中嶋 陽子（なかじま ようこ）。漢字：嶋は山へんに鳥。生年月日：昭和25年1月1日。", firstLine: "もしもし、注文したいんですが。中嶋と申します。しまは山へんに鳥です。" }]
+        },
+        "媒体聴取": {
+            "初級": [{ correctMedia: "チラシ", correctProduct: "味わい惣菜", correctMediaCode: "82011", voiceName: "Leda", voicePrefix: "Say with a gentle and natural, at a normal pace voice of a Japanese woman in their 70s:", textStyle: "素直に答えてください。", profile: "見た媒体：今朝の新聞折込チラシ。\n注文したい商品：頒布会の「惣菜」。", firstLine: "もしもし、今朝のチラシを見たんですが。頒布会の注文をお願いしたくて。" }]
+        }
+    };
+    let presets = {};
+
+    let orderDetails = [];
+    let chatHistory = [];
+    let isCalling = false;
+    let isRecording = false;
+
+    const aiVoicePlayer = new Audio();
+    let activeScenario = null;
+    let audioQueue = [];
+    let isAudioPlaying = false;
+    let currentSystemPrompt = "";
+    let selectedMediaRowData = null;
+
+    let productCategories = ["味わい惣菜", "青汁", "グルコサミン"];
+    let autoItemsBuffer = [];
+    
+    // ★ 修正：デフォルトの備考データをグローバル変数として初期化
+    let memoMasterData = {
+        "お客様希望": [
+            { id: 2,  value: "要事前連絡",           condition: "お届け前の連絡希望があった場合 ※配送会社には連絡しないため当社にてフォロー" },
+            { id: 3,  value: "不在時宅配BOX希望",    condition: "宅配BOXへのお届け希望の場合 ※配送会社へ要望を伝える" },
+            { id: 7,  value: "同梱物一切不要",       condition: "配送時の広告など同梱物全て不要と申告があった場合" },
+            { id: 8,  value: "サプリカタログ希望",   condition: "【別送】商品同梱ではなく別途郵送 ※注文時に健康食品のカタログ希望があった場合" },
+            { id: 9,  value: "食品カタログ希望",     condition: "【別送】商品同梱ではなく別途郵送 ※注文時に自然派食品のカタログ希望があった場合" },
+            { id: 37, value: "化粧品カタログ希望",   condition: "【別送】商品同梱ではなく別途郵送 ※商品注文時に化粧品カタログ希望があった場合" },
+            { id: 47, value: "○○の頒布会カタログ希望", condition: "【別送】商品同梱ではなく別途郵送 ※希望頒布会商品名を備考に追記" },
+            { id: 15, value: "次回:○/○",            condition: "定期コース2回目が初回のお届け日と大きくずれている場合" },
+            { id: 14, value: "次回以降○日お届け希望", condition: "定期コース2回目以降のお届け希望日があった場合 ※注文時に自然派" },
+            { id: 26, value: "シェイカー不要",       condition: "不要のご申告があった場合" },
+        ],
+        "コミュニケ判断": [
+            { id: 10, value: "商品案内不要",         condition: "新商品や関連商品の案内が不要な場合" },
+            { id: 11, value: "電話不要",             condition: "フォローの電話が不要な場合" },
+            { id: 12, value: "DM不要",               condition: "ダイレクトメールが不要な場合" },
+        ],
+        "納品時必須": [
+            { id: 20, value: "玄関前置き配可",       condition: "玄関前への置き配が可能な場合" },
+            { id: 21, value: "置き配不可",           condition: "置き配が不可の場合" },
+            { id: 22, value: "宅配ロッカー希望",     condition: "宅配ロッカーへの配達を希望する場合" },
+        ],
+    };
+    let memoCurrentTab = 'お客様希望';
+    let memoSelectedIds = new Set();
+    
+    // ★ 管理画面タブ用のグローバル変数
+    let currentAdminTab = 'scenario';
+    const ADMIN_TABS = ['scenario', 'media', 'product', 'character'];
+    const ACTIVE_CLS = "px-4 py-2 text-sm font-bold border-b-2 border-blue-600 text-blue-600 transition-colors focus:outline-none";
+    const INACTIVE_CLS = "px-4 py-2 text-sm font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition-colors focus:outline-none";
+
+    // ==========================================
+    // ★ 共通ユーティリティ関数
+    // ==========================================
+    function formatHiraganaOnBlur(e) {
+        if (!e.target) return;
+        let val = e.target.value;
+        val = val.replace(/[\u30A1-\u30F6]/g, function(match) { return String.fromCharCode(match.charCodeAt(0) - 0x60); });
+        e.target.value = val;
+    }
+
+    function showAlert(msg) {
+        const modal = document.getElementById('customAlertModal');
+        const msgEl = document.getElementById('customAlertMsg');
+        if (modal && msgEl) {
+            msgEl.textContent = msg;
+            modal.style.display = 'flex';
+            document.getElementById('btnCustomAlertOk').onclick = () => { modal.style.display = 'none'; };
+        } else { alert(msg); }
+    }
+
+    function showConfirm(msg, onOk) {
+        const modal = document.getElementById('customConfirmModal');
+        const msgEl = document.getElementById('customConfirmMsg');
+        if (modal && msgEl) {
+            msgEl.textContent = msg;
+            modal.style.display = 'flex';
+            document.getElementById('btnCustomConfirmCancel').onclick = () => { modal.style.display = 'none'; };
+            document.getElementById('btnCustomConfirmOk').onclick = () => { modal.style.display = 'none'; if(onOk) onOk(); };
+        } else { if (confirm(msg)) if (onOk) onOk(); }
+    }
+
+    // ==========================================
+    // ★ グローバル関数（initAppの外でも参照できるようにする）
+    // ==========================================
+    window.switchAdminTab = function(tab) {
+        currentAdminTab = tab;
+        ADMIN_TABS.forEach(t => {
+            const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+            const cont = document.getElementById('tabContent' + t.charAt(0).toUpperCase() + t.slice(1));
+            if (btn) btn.className = (t === tab) ? ACTIVE_CLS : INACTIVE_CLS;
+            if (cont) { if (t === tab) cont.classList.remove('hidden'); else cont.classList.add('hidden'); }
+        });
+        
+        // タブ切り替え時に一覧を再描画
+        if (tab === 'product') renderAdminProductList();
+        if (tab === 'character') renderAdminCharacterList();
+        if (tab === 'media') renderAdminMediaList();
+    };
+
+    window.renderAutoItemList = function() {
+        const container = document.getElementById('autoItemList');
+        if (!container) return;
+        container.innerHTML = '';
+        autoItemsBuffer.forEach((item, idx) => {
+            const row = document.createElement('div');
+            // 種別欄(80px)を削除し、gridの列定義を修正
+            row.className = "grid grid-cols-[1fr_80px_80px_80px_80px_32px] gap-1 items-center text-[11px]";
+            row.innerHTML = `
+                <input type="text" class="h-7 border border-slate-300 rounded px-1 text-[11px]" value="${item.name||''}" placeholder="名称" oninput="autoItemsBuffer[${idx}].name=this.value">
+                <input type="text" class="h-7 border border-slate-300 rounded px-1 text-[11px] text-center" value="${item.code||''}" placeholder="コード" oninput="autoItemsBuffer[${idx}].code=this.value">
+                <input type="number" class="h-7 border border-slate-300 rounded px-1 text-[11px] text-right" value="${item.unitPrice||0}" placeholder="単価" oninput="autoItemsBuffer[${idx}].unitPrice=Number(this.value)">
+                <input type="number" class="h-7 border border-slate-300 rounded px-1 text-[11px] text-center" value="${item.minQty||1}" placeholder="最小数量" oninput="autoItemsBuffer[${idx}].minQty=Number(this.value)">
+                <input type="number" class="h-7 border border-slate-300 rounded px-1 text-[11px] text-center" value="${item.fixedQty||1}" placeholder="追加数" oninput="autoItemsBuffer[${idx}].fixedQty=Number(this.value)">
+                <button class="text-red-500 hover:text-red-700 font-bold text-sm" onclick="autoItemsBuffer.splice(${idx},1);renderAutoItemList()">×</button>
+            `;
+            container.appendChild(row);
+        });
+        if (autoItemsBuffer.length > 0 && !container.previousElementSibling?.classList.contains('auto-item-header')) {
+            const hdr = document.createElement('div');
+            // 種別の見出しを削除し、列定義を修正
+            hdr.className = "auto-item-header grid grid-cols-[1fr_80px_80px_80px_80px_32px] gap-1 text-[10px] font-bold text-slate-500 mb-1";
+            hdr.innerHTML = '<span>名称</span><span>コード</span><span class="text-right">単価</span><span class="text-center">最小数量</span><span class="text-center">追加数</span><span></span>';
+            container.parentElement.insertBefore(hdr, container);
+        }
+    };
+
+    window.renderAdminProductList = function() {
+        const tbody = document.getElementById('adminProductListTbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        productMasterData.forEach(p => {
+            const tr = document.createElement('tr');
+            tr.className = "border-b border-slate-100 hover:bg-slate-50";
+            const autoCount = p.autoAddItems?.length || 0;
+            tr.innerHTML = `
+                <td class="p-2">${p.category}</td>
+                <td class="p-2 font-mono font-bold">${p.code}</td>
+                <td class="p-2">${p.name}</td>
+                <td class="p-2 text-right font-mono">¥${Number(p.price).toLocaleString()}</td>
+                <td class="p-2 text-right font-mono">¥${Number(p.shippingFee).toLocaleString()}</td>
+                <td class="p-2 text-slate-500">${autoCount > 0 ? autoCount + '件' : '-'}</td>
+                <td class="p-2 text-center">
+                    <button class="text-blue-600 hover:underline font-bold mr-2" onclick="editAdminProduct('${p.code}')">編集</button>
+                    <button class="text-red-600 hover:underline font-bold" onclick="deleteAdminProduct('${p.code}')">削除</button>
+                </td>`;
+            tbody.appendChild(tr);
+        });
+    };
+
+    window.renderAdminCharacterList = function() {
+        const tbody = document.getElementById('adminCharacterListTbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        Object.entries(presets).forEach(([key, p]) => {
+            const tr = document.createElement('tr');
+            tr.className = "border-b border-slate-100 hover:bg-slate-50";
+            tr.innerHTML = `
+                <td class="p-2 font-mono font-bold">${key}</td>
+                <td class="p-2">${p.name || ''}</td>
+                <td class="p-2">${p.voiceModel || ''}</td>
+                <td class="p-2">${p.age || ''}</td>
+                <td class="p-2 max-w-[200px] truncate text-slate-500">${(p.firstLine || '').substring(0,30)}...</td>
+                <td class="p-2 text-center">
+                    <button class="text-blue-600 hover:underline font-bold mr-2" onclick="editAdminCharacter('${key}')">編集</button>
+                    <button class="text-red-600 hover:underline font-bold" onclick="deleteAdminCharacter('${key}')">削除</button>
+                </td>`;
+            tbody.appendChild(tr);
+        });
+    };
+
+    window.renderMemoList = function() {
+        const tbody = document.getElementById('memoListTbody'); if (!tbody) return;
+        tbody.innerHTML = '';
+        const items = memoMasterData[memoCurrentTab] || [];
+        items.forEach(item => {
+            const tr = document.createElement('tr');
+            const isSelected = memoSelectedIds.has(item.id);
+            tr.className = isSelected ? 'selected-row cursor-pointer' : 'stripe-row cursor-pointer';
+            tr.innerHTML = `
+                <td class="p-2 border-r border-slate-200 text-center">
+                    <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleMemoItem(${item.id}, this.checked)" class="cursor-pointer" style="height:13px;width:13px;">
+                </td>
+                <td class="p-2 border-r border-slate-200 text-center text-slate-500">${item.id}</td>
+                <td class="p-2 border-r border-slate-200 font-bold">${item.value}</td>
+                <td class="p-2 text-slate-500 truncate max-w-xs">${item.condition}</td>
+            `;
+            tr.addEventListener('click', (e) => {
+                if (e.target.type === 'checkbox') return;
+                const checked = !memoSelectedIds.has(item.id);
+                toggleMemoItem(item.id, checked);
+                renderMemoList();
+            });
+            tbody.appendChild(tr);
+        });
+    };
+
+    window.switchMemoTab = function(tab) {
+        memoCurrentTab = tab;
+        ['お客様希望','コミュニケ判断','納品時必須'].forEach((t, i) => {
+            const ids = ['memoTabBtnCustomer','memoTabBtnComm','memoTabBtnDelivery'];
+            const btn = document.getElementById(ids[i]);
+            if (!btn) return;
+            if (t === tab) {
+                btn.className = 'px-4 py-1 text-[11px] font-bold border border-slate-300 bg-blue-600 text-white ' + (i===0?'border-r-0 rounded-l':i===2?'rounded-r':'border-r-0');
+            } else {
+                btn.className = 'px-4 py-1 text-[11px] font-bold border border-slate-300 bg-white text-slate-500 hover:bg-slate-50 ' + (i===0?'border-r-0 rounded-l':i===2?'rounded-r':'border-r-0');
+            }
+        });
+        renderMemoList();
+    };
+
+    // ==========================================
+    // ★ 音声関連
+    // ==========================================
+    aiVoicePlayer.onended = () => { isAudioPlaying = false; playAudioQueue(); };
+    aiVoicePlayer.onerror = () => { isAudioPlaying = false; playAudioQueue(); };
+
+    function playAudioQueue() {
+        if (isAudioPlaying || audioQueue.length === 0) return;
+        isAudioPlaying = true;
+        const url = audioQueue.shift();
+        aiVoicePlayer.src = url;
+        aiVoicePlayer.play().catch(() => { isAudioPlaying = false; playAudioQueue(); });
+    }
+    function enqueueAudio(url) { if (!url) return; audioQueue.push(url); playAudioQueue(); }
+    function stopAndClearAudio() { aiVoicePlayer.pause(); aiVoicePlayer.currentTime = 0; audioQueue = []; isAudioPlaying = false; }
+    
+    let isAudioUnlocked = false;
+    function unlockAudio() {
+        if (isAudioUnlocked) return;
+        try {
+            aiVoicePlayer.volume = 0;
+            aiVoicePlayer.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABmYWN0BAAAAAAAAABkYXRhAAAAAA==';
+            const playPromise = aiVoicePlayer.play();
+            if (playPromise !== undefined) { playPromise.then(() => { isAudioUnlocked = true; aiVoicePlayer.volume = 1; }).catch(()=>{}); }
+        } catch (err) {}
+    }
+
+    function pcmToWav(pcmBase64, sampleRate) {
+        const pcmData = Uint8Array.from(atob(pcmBase64), c => c.charCodeAt(0));
+        const wavBuffer = new ArrayBuffer(44 + pcmData.length);
+        const wavView = new DataView(wavBuffer);
+        const writeString = (view, offset, string) => { for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i)); };
+        writeString(wavView, 0, 'RIFF'); wavView.setUint32(4, 36 + pcmData.length, true);
+        writeString(wavView, 8, 'WAVE'); writeString(wavView, 12, 'fmt ');
+        wavView.setUint32(16, 16, true); wavView.setUint16(20, 1, true);
+        wavView.setUint16(22, 1, true); wavView.setUint32(24, sampleRate, true);
+        wavView.setUint32(28, sampleRate * 2, true); wavView.setUint16(32, 2, true);
+        wavView.setUint16(34, 16, true); writeString(wavView, 36, 'data');
+        wavView.setUint32(40, pcmData.length, true);
+        const pcm16Data = new Int16Array(pcmData.buffer);
+        for (let i = 0; i < pcm16Data.length; i++) wavView.setInt16(44 + i * 2, pcm16Data[i], true);
+        return URL.createObjectURL(new Blob([wavView], { type: 'audio/wav' }));
+    }
+
+    async function fetchTTSAudioUrl(text, scenario) {
+        // 送信先をGASに変更し、actionで処理を指定
+        const response = await fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({
+                action: "generateTTS",
+                text: text,
+                scenario: scenario
+            })
+        });
+        
+        // GASからのレスポンス(statusとdataの構造)を受け取る
+        const result = await response.json();
+        if (result.status !== "success") throw new Error(result.message);
+        
+        const inlineData = result.data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+        if (inlineData) {
+            let sampleRate = 24000;
+            const rateMatch = inlineData.mimeType.match(/rate=(\d+)/);
+            if (rateMatch) sampleRate = parseInt(rateMatch[1], 10);
+            return pcmToWav(inlineData.data, sampleRate);
+        } else {
+            throw new Error("音声データが空でした");
+        }
+    }
+
+    async function preloadTTS(scenario) {
+        const url = await fetchTTSAudioUrl(scenario.firstLine, scenario);
+        return { type: 'gemini', url };
+    }
+
+    async function generateResponse(userText) {
+        setLoading(true); chatHistory.push({ role: "user", parts: [{ text: userText }] }); appendBubble('user', userText);
+        const tempId = 'temp-' + Date.now(); appendBubble('model', "（考えています…）", tempId);
+
+        try {
+            // 送信先をGASに変更し、actionで処理を指定
+            const response = await fetch(GAS_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({
+                    action: "generateChat",
+                    chatHistory: chatHistory,
+                    systemPrompt: currentSystemPrompt
+                })
+            });
+            
+            // GASからのレスポンス(statusとdataの構造)を受け取る
+            const result = await response.json();
+            if (result.status !== "success") throw new Error(result.message);
+
+            const data = result.data;
+            let aiResponseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            aiResponseText = (aiResponseText || "").replace(/\n/g, ' ').trim() || "もう一度お願いできますか？";
+            chatHistory.push({ role: "model", parts: [{ text: aiResponseText }] });
+            updateBubble(tempId, aiResponseText); setLoading(false);
+
+            // 音声分割処理（同じなので省略）
+            // ...
+        } catch (e) { 
+            // エラー表示に詳細(e.message)を追加して原因をわかりやすくしました
+            updateBubble(tempId, "⚠️ エラー: " + e.message); 
+            setLoading(false); 
+            chatHistory.pop(); 
+        }
+    }
+
+    // ==========================================
+    // ★ 音声認識
+    // ==========================================
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'ja-JP'; recognition.interimResults = false; recognition.maxAlternatives = 1;
+        recognition.onstart = () => { isRecording = true; document.getElementById('btnMic')?.classList.add('recording'); const ms = document.getElementById('micStatus'); if(ms) ms.textContent = "音声を録音中..."; };
+        recognition.onresult = (event) => { const ci = document.getElementById('chatInput'); if(ci) ci.value = event.results[0][0].transcript; unlockAudio(); document.getElementById('btnSend')?.click(); };
+        recognition.onerror = () => { const ms = document.getElementById('micStatus'); if(ms) ms.textContent = "マイクのエラーが発生しました。"; stopRecording(); };
+        recognition.onend = () => { stopRecording(); };
+    } else { document.getElementById('btnMic') && (document.getElementById('btnMic').style.display = 'none'); }
+
+    function toggleRecording() { if (!recognition) return; if (isRecording) recognition.stop(); else { stopAndClearAudio(); recognition.start(); } }
+    function stopRecording() { isRecording = false; document.getElementById('btnMic')?.classList.remove('recording'); const ms = document.getElementById('micStatus'); if(ms) ms.textContent = ""; }
+
+    // ==========================================
+    // ★ UI 汎用関数
+    // ==========================================
+    function updateCurrentDateTime(setReceipt = false) {
+        const now = new Date();
+        const year = now.getFullYear(); 
+        const month = now.getMonth() + 1; 
+        const day = now.getDate();
+        const hours = String(now.getHours()).padStart(2, '0'); 
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        if (setReceipt) {
+            const rd = document.getElementById('inputReceiptDate'); if(rd) rd.value = `${year}/${month}/${day}`;
+            const rt = document.getElementById('inputReceiptTime'); if(rt) rt.value = `${hours}:${minutes}`;
+        }
+        const med = document.getElementById('mediaSearchEndDate'); if(med) med.value = `${year}/${month}/${day}`;
+    }
+
+    function setLoading(isLoading) {
+        const b1 = document.getElementById('btnStartCall'); if(b1) b1.disabled = isLoading;
+        const b2 = document.getElementById('btnSend'); if(b2) b2.disabled = isLoading;
+        const b3 = document.getElementById('btnMic'); if(b3) b3.disabled = isLoading;
+    }
+
+    function appendBubble(role, text, tempId = null) {
+        const chatLog = document.getElementById('chatLog'); if(!chatLog) return;
+        const div = document.createElement('div');
+        if (tempId) div.id = tempId;
+        div.className = `chat-bubble ${role === 'user' ? 'chat-operator' : 'chat-customer'}`;
+        const label = document.createElement('div');
+        label.className = `text-[9px] font-bold mb-0.5 ${role === 'user' ? 'text-blue-500' : 'text-slate-500'}`;
+        label.textContent = role === 'user' ? 'あなた (オペレーター)' : 'お客様 (AI)';
+        const content = document.createElement('div');
+        content.textContent = text.replace(/（.*?）/g, '').replace(/\(.*?\)/g, '').trim();
+        div.appendChild(label); div.appendChild(content); chatLog.appendChild(div); chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function updateBubble(id, text) {
+        const div = document.getElementById(id);
+        if (div) { div.children[1].textContent = text.replace(/（.*?）/g, '').replace(/\(.*?\)/g, '').trim(); div.id = ''; }
+    }
+
+    // ==========================================
+    // ★ メインロジック
+    // ==========================================
+    function pickRandomScenario() {
+        const modeInput = document.querySelector('input[name="mode"]:checked');
+        const levelSelect = document.getElementById('levelSelect');
+        
+        // 追加: 確実に値が取れているかチェック
+        if (!modeInput) return null;
+        if (!levelSelect || !levelSelect.value) return null;
+        
+        const mode = modeInput.value;
+        const level = levelSelect.value;
+        const list = scenarios[mode]?.[level];
+        
+        if (!list || list.length === 0) return null;
+        return list[Math.floor(Math.random() * list.length)];
+    }
+
+    let preloadedFirstAudio = null;
+
+    async function preloadFirstAudio() {
+        activeScenario = pickRandomScenario();
+        const ps = document.getElementById('preloadStatus');
+        if (!activeScenario) { if(ps) ps.textContent = ""; return; }
+        if(ps) { ps.textContent = "音声を準備中..."; ps.className = "text-xs font-bold text-emerald-600 bg-emerald-100 px-2 py-1 rounded"; }
+
+        if (preloadedFirstAudio?.url) URL.revokeObjectURL(preloadedFirstAudio.url);
+        preloadedFirstAudio = null;
+
+        try {
+            const result = await preloadTTS(activeScenario);
+            preloadedFirstAudio = result;
+            if(ps) {
+                ps.textContent = "音声準備OK ✅";
+                ps.className = "text-xs font-bold text-emerald-600 bg-emerald-100 px-2 py-1 rounded";
+                setTimeout(() => { if(ps) ps.textContent = ""; }, 2000);
+            }
+        } catch(e) {
+            console.error("音声取得エラー:", e);
+            if(ps) {
+                ps.textContent = "⚠ 音声取得エラー";
+                ps.className = "text-xs font-bold text-red-600 bg-red-100 px-2 py-1 rounded";
+            }
+        }
+    }
+
+    async function startCall() {
+        if (!activeScenario) { activeScenario = pickRandomScenario(); }
+        
+        if (!activeScenario) { 
+            const levelSelect = document.getElementById('levelSelect');
+            if (!levelSelect || !levelSelect.value) {
+                showAlert("レベル（初級・中級・上級）を選択してください。"); 
+            } else {
+                showAlert(`現在、選択されたレベル（${levelSelect.value}）の問題データが登録されていません。\n右上の「設定」から問題を追加してください。`);
+            }
+            return; 
+        }
+
+        if (!preloadedFirstAudio) {
+            setLoading(true);
+            try {
+                preloadedFirstAudio = await preloadTTS(activeScenario);
+            } catch(e) {
+                showAlert("音声の取得に失敗しました。\nAPIキーを確認してください。\n\n" + e.message);
+                setLoading(false);
+                return;
+            }
+            setLoading(false);
+        }
+
+        const overlay = document.getElementById('countdownOverlay');
+        const textEl = document.getElementById('countdownText');
+        if (overlay && textEl) {
+            overlay.style.display = 'flex';
+            for (let i = 3; i > 0; i--) {
+                textEl.textContent = i;
+                textEl.classList.remove('animate-countdown'); void textEl.offsetWidth; textEl.classList.add('animate-countdown');
+                await new Promise(r => setTimeout(r, 1000));
+            }
+            textEl.textContent = "START!";
+            textEl.classList.remove('animate-countdown'); void textEl.offsetWidth; textEl.classList.add('animate-countdown');
+            await new Promise(r => setTimeout(r, 800));
+            overlay.style.display = 'none';
+        }
+
+        currentSystemPrompt = `あなたは通信販売に電話をかけてきた高齢のお客様です。\n【プロフィール】\n${activeScenario.profile}\n【話し方】\n${activeScenario.textStyle}\n※ト書きや記号は含めず短いセリフのみ返答してください。`;
+        isCalling = true;
+
+        const chatLog = document.getElementById('chatLog');
+        const chatConsole = document.getElementById('chatConsole');
+        const chatLogContainer = document.getElementById('chatLogContainer');
+        const chatLogHiddenMask = document.getElementById('chatLogHiddenMask');
+
+        if(chatLog) chatLog.innerHTML = '';
+        if(chatConsole) chatConsole.style.display = 'flex';
+        if(chatLogContainer) { chatLogContainer.classList.remove('h-48'); chatLogContainer.classList.add('h-12'); }
+        if(chatLog) chatLog.classList.add('hidden');
+        if(chatLogHiddenMask) chatLogHiddenMask.classList.remove('hidden');
+
+        stopAndClearAudio();
+        const firstLine = activeScenario.firstLine;
+        chatHistory = [
+            { role: "user", parts: [{ text: "（電話が繋がりました。ご用件をお話しください）" }] },
+            { role: "model", parts: [{ text: firstLine }] }
+        ];
+        appendBubble('model', firstLine);
+
+        const fa = preloadedFirstAudio;
+        preloadedFirstAudio = null;
+        if (fa?.url) enqueueAudio(fa.url);
+    }
+
+    // ==========================================
+    // ★ レンダリング関数群
+    // ==========================================
+    function renderPresetOptions() {
+        const select = document.getElementById('uiPreset'); if(!select) return;
+        select.innerHTML = '<option value="">▼ キャラクターを読み込む</option>';
+        Object.keys(presets).forEach(key => {
+            const opt = document.createElement('option');
+            opt.value = key; opt.textContent = presets[key].name || `テンプレート ${key}`;
+            select.appendChild(opt);
+        });
+    }
+
+    function renderMediaSearchResult(dataList) {
+        const tbody = document.getElementById('mediaSearchResultTbody'); if(!tbody) return;
+        tbody.innerHTML = ''; selectedMediaRowData = null;
+        const bsm = document.getElementById('btnSelectMedia'); if(bsm) bsm.disabled = true;
+
+        if (dataList.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" class="p-4 text-center text-slate-400">条件に一致する媒体が見つかりません</td></tr>';
+            return;
+        }
+
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+        dataList.sort((a, b) => {
+            const da = new Date(a.date).getTime();
+            const db = new Date(b.date).getTime();
+            if (da !== db) return da < db ? 1 : -1;
+            if (a.startTime !== b.startTime) return a.startTime < b.startTime ? 1 : -1;
+            return 0;
+        });
+
+        let targetScrollRow = null;
+        dataList.forEach((data) => {
+            const dataTime = new Date(data.date).getTime();
+            const isFuture = dataTime > today;
+            const tr = document.createElement('tr');
+            if (isFuture) {
+                tr.className = "bg-slate-50 text-slate-400 opacity-60";
+            } else {
+                tr.className = "stripe-row cursor-pointer transition-colors text-slate-700";
+                if (!targetScrollRow) targetScrollRow = tr;
+            }
+            tr.innerHTML = `
+                <td class="p-2.5 border-r border-slate-200">${data.date}</td>
+                <td class="p-2.5 border-r border-slate-200">${data.startTime}</td>
+                <td class="p-2.5 border-r border-slate-200">${data.endTime}</td>
+                <td class="p-2.5 border-r border-slate-200">${data.station}</td>
+                <td class="p-2.5 border-r border-slate-200 font-medium">${data.program}</td>
+                <td class="p-2.5 border-r border-slate-200">${data.product}</td>
+                <td class="p-2.5 border-r border-slate-200">${data.category}</td>
+                <td class="p-2.5 border-r border-slate-200">${data.offer}</td>
+                <td class="p-2.5 border-r border-slate-200 font-bold">${data.code}</td>
+                <td class="p-2.5">${data.detailTime}</td>
+            `;
+            if (!isFuture) {
+                tr.addEventListener('click', () => {
+                    Array.from(tbody.children).forEach(child => child.classList.remove('selected-row'));
+                    tr.classList.add('selected-row');
+                    selectedMediaRowData = data;
+                    if(bsm) bsm.disabled = false;
+                });
+            }
+            tbody.appendChild(tr);
+        });
+        if (targetScrollRow) { setTimeout(() => { targetScrollRow.scrollIntoView({ behavior: 'auto', block: 'start' }); }, 10); }
+    }
+
+    function refreshProductCategorySelects() {
+        const selectIds = [
+            'mainProductCategory', 'admProdCategory',
+            'searchProductCategory', 'admMediaProduct', 'admCorrectProduct'
+        ];
+        selectIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const current = el.value;
+            if (el.tagName !== 'SELECT') return;
+            const hasAll = ['searchProductCategory'].includes(id);
+            const hasDefault = ['admCorrectProduct'].includes(id);
+            if (hasDefault && !el.querySelector('option[value=""]')) {
+                const opt = document.createElement('option'); opt.value=''; opt.textContent='--'; el.insertBefore(opt, el.firstChild);
+            }
+            const hasDash = ['mainProductCategory'].includes(id);
+            el.innerHTML = '';
+            if (hasAll) el.innerHTML += '<option value="">すべて</option>';
+            if (hasDash) el.innerHTML += '<option value="">--</option>';
+            productCategories.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat; opt.textContent = cat;
+                el.appendChild(opt);
+            });
+            if (current) el.value = current;
+        });
+        const admProd = document.getElementById('admProdCategory');
+        if (admProd) {
+            admProd.innerHTML = '';
+            productCategories.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat; opt.textContent = cat;
+                admProd.appendChild(opt);
+            });
+        }
+    }
+
+    function updateProductDropdown(targetCategory) {
+        const sop = document.getElementById('selectOrderProduct'); if(!sop) return;
+        sop.innerHTML = '<option value=""></option>';
+        if (!targetCategory) return;
+        const products = productMasterData
+            .filter(p => p.category === targetCategory)
+            .sort((a,b) => (a.sortOrder||0) - (b.sortOrder||0));
+        products.forEach(p => {
+            const opt = document.createElement('option');
+            opt.value = p.code; opt.textContent = `${p.code}：${p.name} (¥${p.price.toLocaleString()})`;
+            sop.appendChild(opt);
+        });
+        sop.onchange = function() {
+            const prod = productMasterData.find(p => p.code === this.value);
+            const max = prod?.maxQty || 99;
+            const qSel = document.getElementById('selectOrderQty');
+            if (!qSel) return;
+            Array.from(qSel.options).forEach(opt => {
+                opt.style.display = Number(opt.value) <= max ? '' : 'none';
+            });
+            if (Number(qSel.value) > max) qSel.value = String(max);
+        };
+    }
+
+    function renderOrderDetails() {
+        const odl = document.getElementById('orderDetailList'); if(!odl) return;
+        odl.innerHTML = '';
+        let totalAmount = 0; let maxShippingFee = 0;
+        const dsf = document.getElementById('dispShippingFee');
+        const dta = document.getElementById('dispTotalAmount');
+        if (orderDetails.length === 0) {
+            if(dsf) dsf.value = '¥0'; if(dta) dta.value = '¥0'; return;
+        }
+        orderDetails.forEach((item, index) => {
+            totalAmount += item.rowTotal;
+            if (item.shippingFee > maxShippingFee) maxShippingFee = item.shippingFee;
+            const row = document.createElement('div');
+            row.className = `flex border-b border-slate-200 items-center h-8 hover:bg-slate-100 transition-colors ${!item.isMain ? 'bg-slate-50' : ''}`;
+            const priceClass = item.rowTotal < 0 ? 'text-red-600 font-bold' : '';
+            const nameClass = !item.isMain ? 'text-slate-500 pl-4 text-[10px]' : 'font-medium';
+            const codeClass = !item.isMain ? 'text-slate-400' : 'text-slate-700';
+            row.innerHTML = `
+                <div class="w-10 border-r border-slate-200 h-full flex items-center justify-center shrink-0">
+                    <button class="text-slate-400 hover:text-red-600 font-bold text-sm" onclick="removeOrderRow(${index}, '${item.groupId}', ${item.isMain})" title="${item.isMain ? 'この商品と特典を削除' : '削除'}">×</button>
+                </div>
+                <div class="w-16 border-r border-slate-200 px-2 h-full flex items-center shrink-0 font-mono text-[11px] ${codeClass}">${item.code}</div>
+                <div class="flex-1 border-r border-slate-200 px-2 h-full flex items-center min-w-0 text-[11px] ${nameClass}">${item.name}</div>
+                <div class="w-12 border-r border-slate-200 px-2 h-full flex items-center justify-center shrink-0">${item.qty}</div>
+                <div class="w-20 px-2 h-full flex items-center justify-end shrink-0 font-mono text-[11px] ${priceClass}">¥${item.rowTotal.toLocaleString()}</div>
+            `;
+            odl.appendChild(row);
+        });
+        totalAmount += maxShippingFee;
+        if(dsf) dsf.value = `¥${maxShippingFee.toLocaleString()}`;
+        if(dta) dta.value = `¥${totalAmount.toLocaleString()}`;
+    }
+
+    window.removeOrderRow = function(index, groupId, isMain) {
+        if (isMain) { orderDetails = orderDetails.filter(item => item.groupId !== groupId); }
+        else { orderDetails.splice(index, 1); }
+        renderOrderDetails();
+    };
+
+    function renderAdminMediaList() {
+        const tbody = document.getElementById('adminMediaListTbody'); if(!tbody) return;
+        tbody.innerHTML = '';
+        mediaMasterData.forEach(m => {
+            const tr = document.createElement('tr');
+            tr.className = "border-b border-slate-100 hover:bg-slate-50";
+            tr.innerHTML = `
+                <td class="p-2 font-mono font-bold">${m.code}</td><td class="p-2">${m.category}</td><td class="p-2">${m.station}</td><td class="p-2">${m.program}</td>
+                <td class="p-2">${m.product}</td><td class="p-2">${m.date}</td>
+                <td class="p-2 text-center">
+                    <button class="text-blue-600 hover:underline mx-2 font-bold" onclick="editAdminMedia('${m.code}')">編集</button>
+                    <button class="text-red-600 hover:underline mx-2 font-bold" onclick="deleteAdminMedia('${m.code}')">削除</button>
+                </td>`;
+            tbody.appendChild(tr);
+        });
+    }
+
+    window.editAdminMedia = function(code) {
+        const m = mediaMasterData.find(x => x.code === code); if (!m) return;
+        const rb = document.querySelector('input[name="mediaInputType"][value="single"]'); if(rb) rb.click();
+        const ids = ['admMediaCode','admMediaCategory','admMediaStation','admMediaProgram','admMediaProduct','admMediaDate','admMediaStartTime','admMediaEndTime','admMediaOffer','admMediaDetailTime'];
+        const keys = ['code','category','station','program','product','date','startTime','endTime','offer','detailTime'];
+        for(let i=0; i<ids.length; i++) { const el = document.getElementById(ids[i]); if(el) el.value = m[keys[i]]; }
+    };
+
+    window.deleteAdminMedia = function(code) {
+        showConfirm(`媒体コード「${code}」を一覧から削除しますか？`, () => {
+            mediaMasterData = mediaMasterData.filter(x => x.code !== code);
+            renderAdminMediaList();
+        });
+    };
+
+    // ==========================================
+    // ★ 初期化
+    // ==========================================
+    function initApp() {
+        updateCurrentDateTime(false);
+
+        try {
+            if (typeof flatpickr !== 'undefined') {
+                const fp = flatpickr("#mediaSearchEndDate", { locale: "ja", dateFormat: "Y/n/j", showMonths: 2, defaultDate: "today", allowInput: true });
+                document.getElementById('btnOpenCalendar')?.addEventListener('click', (e) => { 
+                    e.preventDefault();
+                    fp.open(); 
+                });
+                
+                // お届け希望日用カレンダー
+                const deliveryDateInput = document.getElementById('inputDeliveryDate');
+                const deliveryDateBtn = document.getElementById('btnOpenDeliveryCalendar');
+                if (deliveryDateInput && deliveryDateBtn) {
+                    const minDate = new Date();
+                    minDate.setHours(0, 0, 0, 0); // 時間をリセットして比較を正確にする
+                    minDate.setDate(minDate.getDate() + 7);
+                    
+                    const fpDelivery = flatpickr(deliveryDateInput, {
+                        locale: "ja",
+                        dateFormat: "Y/m/d", // yyyy/mm/dd 形式 (例: 2026/04/26)
+                        showMonths: 2,
+                        minDate: minDate, // 7日後から選択可能（カレンダーもここから表示される）
+                        allowInput: true,
+                        clickOpens: false, // ★テキストボックスをクリックしても開かないようにする
+                        onOpen: function(selectedDates, dateStr, instance) {
+                            // カレンダーを開いた際、ボックスが空なら「7日後」を選択状態（青色）にする
+                            if (instance.input.value === "") {
+                                instance.setDate(minDate, false);
+                                instance.input.value = ""; // ただし、ボックスの表示は空のまま維持する
+                            }
+                        }
+                    });
+
+                    // カレンダーの日付がクリックされたら強制的にボックスへ反映して閉じる
+                    fpDelivery.calendarContainer.addEventListener('click', function(e) {
+                        if (e.target.classList.contains('flatpickr-day') && !e.target.classList.contains('flatpickr-disabled')) {
+                            if (e.target.dateObj) {
+                                deliveryDateInput.value = fpDelivery.formatDate(e.target.dateObj, "Y/m/d");
+                                fpDelivery.close();
+                            }
+                        }
+                    });
+                    
+                    // 「...」ボタンを押したときだけカレンダーを開く
+                    deliveryDateBtn.addEventListener('click', (e) => { 
+                        e.preventDefault(); 
+                        fpDelivery.open(); 
+                    });
+                }
+            }
+        } catch (e) { console.error("カレンダーの読み込みをスキップしました"); }
+
+        renderPresetOptions();
+
+        const ps = document.getElementById('preloadStatus');
+        if(ps) ps.textContent = "※データ同期中...";
+
+        if (GAS_API_URL && GAS_API_URL.startsWith('http')) {
+            fetch(GAS_API_URL)
+                .then(r => r.json())
+                .then(result => {
+                    if (result.status === "success") {
+                        const data = result.data;
+                        if (data.scenarios) {
+                            for (let mode in data.scenarios) {
+                                if (!scenarios[mode]) scenarios[mode] = {};
+                                // GAS側からのデータが存在する場合のみ追加・上書きを行うよう安全な処理にしています
+                                for (let level in data.scenarios[mode]) {
+                                    if (data.scenarios[mode][level] && data.scenarios[mode][level].length > 0) {
+                                        scenarios[mode][level] = data.scenarios[mode][level];
+                                    }
+                                }
+                            }
+                        }
+                        if (data.mediaMaster?.length > 0) {
+                            const valid = data.mediaMaster.filter(m => m.code);
+                            if (valid.length > 0) mediaMasterData = valid;
+                        }
+                        if (data.productMaster?.length > 0) productMasterData = data.productMaster;
+                        if (data.productCategories?.length > 0) {
+                            productCategories = data.productCategories;
+                        } else if (data.productMaster?.length > 0) {
+                            const cats = [...new Set(productMasterData.map(p => p.category).filter(Boolean))];
+                            if (cats.length > 0) productCategories = cats;
+                        }
+                        refreshProductCategorySelects();
+                        if (data.characterTemplates && Object.keys(data.characterTemplates).length > 0) {
+                            presets = data.characterTemplates; renderPresetOptions();
+                        }
+                        // ★ 修正：GASから備考マスターのデータが取得できた場合、ローカルデータを上書きする
+                        if (data.memoMaster && Object.keys(data.memoMaster).length > 0) {
+                            memoMasterData = data.memoMaster;
+                        }
+                        if(ps) ps.textContent = "";
+                    } else { throw new Error(result.message); }
+                })
+                .catch(error => {
+                    console.error("データ同期エラー:", error);
+                    if(ps) ps.textContent = "⚠ サーバー接続エラー (ローカルデータで動作中)";
+                    setTimeout(() => { if(ps) ps.textContent = ""; }, 3000);
+                })
+                .finally(() => {
+                    const btn = document.getElementById('btnStartCall'); if(btn) btn.disabled = false;
+                    try { refreshProductCategorySelects(); } catch(e) { console.warn('カテゴリ更新エラー:', e); }
+                    preloadFirstAudio();
+                });
+        } else {
+            if(ps) ps.textContent = "⚠ GAS URL未設定 (ローカルデータで動作中)";
+            setTimeout(() => { if(ps) ps.textContent = ""; }, 3000);
+            const btn = document.getElementById('btnStartCall'); if(btn) btn.disabled = false;
+            try { refreshProductCategorySelects(); } catch(e) { console.warn('カテゴリ更新エラー:', e); }
+            preloadFirstAudio();
+        }
+
+        // --- イベントリスナー登録 ---
+
+        window.toggleMemoItem = function(id, checked) {
+            if (checked) memoSelectedIds.add(id);
+            else memoSelectedIds.delete(id);
+            renderMemoList();
+        };
+
+        document.getElementById('memoEditText')?.addEventListener('input', function() {
+            const len = this.value.replace(/[^-]/g, 'aa').length / 2;
+            const el = document.getElementById('memoCharCount');
+            if (el) el.textContent = `${Math.ceil(len)} / 最大全角43文字まで`;
+        });
+
+        document.getElementById('memoTabBtnCustomer')?.addEventListener('click', () => switchMemoTab('お客様希望'));
+        document.getElementById('memoTabBtnComm')?.addEventListener('click', () => switchMemoTab('コミュニケ判断'));
+        document.getElementById('memoTabBtnDelivery')?.addEventListener('click', () => switchMemoTab('納品時必須'));
+
+        document.getElementById('btnMemoApply')?.addEventListener('click', () => {
+            const allItems = Object.values(memoMasterData).flat();
+            const selected = allItems.filter(item => memoSelectedIds.has(item.id));
+            const appendText = selected.map(item => item.value).join('　');
+            const ta = document.getElementById('memoEditText');
+            if (ta && appendText) {
+                ta.value = ta.value ? ta.value + '　' + appendText : appendText;
+                ta.dispatchEvent(new Event('input'));
+            }
+            memoSelectedIds.clear();
+            renderMemoList();
+        });
+
+        document.getElementById('btnMemoListRefresh')?.addEventListener('click', () => {
+            renderMemoList();
+        });
+
+        document.getElementById('btnMemoList')?.addEventListener('click', () => {
+            memoSelectedIds.clear();
+            memoCurrentTab = 'お客様希望';
+            switchMemoTab('お客様希望');
+            const memoTextareas = document.querySelectorAll('textarea');
+            let memoTa = null;
+            memoTextareas.forEach(ta => {
+                const label = ta.closest('.flex')?.querySelector('label');
+                if (label && label.textContent.trim() === '備考') memoTa = ta;
+            });
+            const editTa = document.getElementById('memoEditText');
+            if (editTa && memoTa) editTa.value = memoTa.value || '';
+            if (editTa) editTa.dispatchEvent(new Event('input'));
+            document.getElementById('memoListModal').style.display = 'flex';
+        });
+
+        document.getElementById('btnMemoOk')?.addEventListener('click', () => {
+            const editTa = document.getElementById('memoEditText');
+            const memoTextareas = document.querySelectorAll('textarea');
+            let memoTa = null;
+            memoTextareas.forEach(ta => {
+                const label = ta.closest('.flex')?.querySelector('label');
+                if (label && label.textContent.trim() === '備考') memoTa = ta;
+            });
+            if (memoTa && editTa) memoTa.value = editTa.value;
+            document.getElementById('memoListModal').style.display = 'none';
+        });
+
+        document.getElementById('btnCloseMemoList')?.addEventListener('click', () => {
+            document.getElementById('memoListModal').style.display = 'none';
+        });
+        document.getElementById('btnMemoCancel')?.addEventListener('click', () => {
+            document.getElementById('memoListModal').style.display = 'none';
+        });
+
+        document.getElementById('btnOpenAdmin')?.addEventListener('click', () => {
+            const p = document.getElementById('inputAdminPassword'); if(p) p.value = '';
+            const msg = document.getElementById('passwordErrorMsg'); if(msg) msg.classList.add('hidden');
+            const modal = document.getElementById('passwordModal'); if(modal) modal.style.display = 'flex';
+        });
+        document.getElementById('btnPasswordCancel')?.addEventListener('click', () => {
+            const modal = document.getElementById('passwordModal'); if(modal) modal.style.display = 'none';
+        });
+        document.getElementById('btnPasswordOk')?.addEventListener('click', () => {
+            const p = document.getElementById('inputAdminPassword');
+            if (p && p.value === ADMIN_PASSWORD) {
+                document.getElementById('passwordModal').style.display = 'none';
+                const adminModal = document.getElementById('adminModal'); if(adminModal) adminModal.style.display = 'flex';
+                renderAdminMediaList();
+            } else {
+                const msg = document.getElementById('passwordErrorMsg'); if(msg) msg.classList.remove('hidden');
+            }
+        });
+        document.getElementById('inputAdminPassword')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') document.getElementById('btnPasswordOk')?.click();
+        });
+
+        document.getElementById('btnCloseAdmin')?.addEventListener('click', () => { document.getElementById('adminModal').style.display = 'none'; });
+        document.getElementById('btnCancelAdmin')?.addEventListener('click', () => { document.getElementById('adminModal').style.display = 'none'; });
+
+        document.getElementById('btnMainClear')?.addEventListener('click', () => {
+            const targets = ['mainProductCategory','mainMediaCategory','mainIssueDate','mainMediaCode','mainMediaName','mainOffer'];
+            targets.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+            updateProductDropdown('');
+        });
+
+        document.getElementById('selectCallResult')?.addEventListener('change', function() {
+            const isInquiry = this.value === '問合せ受付';
+            const main = document.getElementById('selectInquiryMain');
+            const sub  = document.getElementById('selectInquirySub');
+            if (main) { main.disabled = !isInquiry; if (!isInquiry) main.value = ''; }
+            if (sub)  { sub.disabled  = !isInquiry; if (!isInquiry) sub.value  = ''; }
+        });
+
+        document.getElementById('btnSetNow')?.addEventListener('click', () => updateCurrentDateTime(true));
+
+        document.querySelectorAll('input[name="mode"]').forEach(el => el.addEventListener('change', () => {
+            const ls = document.getElementById('levelSelect'); if(ls) ls.value = "";
+            const pStatus = document.getElementById('preloadStatus'); if(pStatus) pStatus.textContent = "";
+            activeScenario = null;
+        }));
+
+        document.getElementById('levelSelect')?.addEventListener('change', (e) => {
+            if(e.target.value === "") {
+                activeScenario = null;
+                const pStatus = document.getElementById('preloadStatus'); if(pStatus) pStatus.textContent = "";
+                return;
+            }
+            preloadFirstAudio();
+        });
+
+        document.getElementById('btnStartCall')?.addEventListener('click', () => { unlockAudio(); startCall(); });
+
+        document.getElementById('btnEndCall')?.addEventListener('click', () => {
+            isCalling = false; stopAndClearAudio(); if(recognition && isRecording) stopRecording();
+            const cc = document.getElementById('chatConsole'); if(cc) cc.style.display = 'none';
+            chatHistory = []; activeScenario = null;
+            const ls = document.getElementById('levelSelect'); if(ls) ls.value = "";
+        });
+
+        document.getElementById('btnSend')?.addEventListener('click', () => {
+            unlockAudio();
+            const ci = document.getElementById('chatInput'); if(!ci) return;
+            const t = ci.value.trim(); if(!t) return;
+            stopAndClearAudio(); ci.value = ''; generateResponse(t);
+        });
+
+        document.getElementById('chatInput')?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') document.getElementById('btnSend')?.click();
+        });
+
+        document.getElementById('btnMic')?.addEventListener('click', () => { unlockAudio(); toggleRecording(); });
+
+        document.getElementById('inputKanaLastName')?.addEventListener('blur', formatHiraganaOnBlur);
+        document.getElementById('inputKanaFirstName')?.addEventListener('blur', formatHiraganaOnBlur);
+
+        document.getElementById('btnKanjiCheck')?.addEventListener('click', () => {
+            const lastName = document.getElementById('inputLastName')?.value.trim() || "";
+            const firstName = document.getElementById('inputFirstName')?.value.trim() || "";
+            const fullName = lastName + firstName;
+            if (!fullName) { showAlert("氏名（漢字）を入力してください。"); return; }
+            if (/[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(fullName)) showAlert("❌ 【エラー】\n特殊な文字（JIS第3・第4水準など）が含まれています。");
+            else showAlert("入力された文字は問題ありません");
+        });
+
+        document.getElementById('btnCheckAnswer')?.addEventListener('click', () => {
+            if (!isCalling || !activeScenario) { showAlert("ロープレを開始してから答え合わせを行ってください。"); return; }
+            const modeInput = document.querySelector('input[name="mode"]:checked').value;
+
+            const clc = document.getElementById('chatLogContainer'); if(clc) { clc.classList.remove('h-12'); clc.classList.add('h-48'); }
+            const cl = document.getElementById('chatLog'); if(cl) { cl.classList.remove('hidden'); setTimeout(() => { cl.scrollTop = cl.scrollHeight; }, 300); }
+            const clhm = document.getElementById('chatLogHiddenMask'); if(clhm) clhm.classList.add('hidden');
+
+            if (modeInput === "氏名漢字") {
+                const lastName = document.getElementById('inputLastName')?.value.trim() || "";
+                const firstName = document.getElementById('inputFirstName')?.value.trim() || "";
+                const kanaLastName = document.getElementById('inputKanaLastName')?.value.trim() || "";
+                const kanaFirstName = document.getElementById('inputKanaFirstName')?.value.trim() || "";
+                if (!lastName || !firstName || !kanaLastName || !kanaFirstName) { showAlert("氏名（漢字とかな）のすべてを入力してください。"); return; }
+                const isLastOk = lastName === activeScenario.correctLastName;
+                const isFirstOk = firstName === activeScenario.correctFirstName;
+                const isKanaLastOk = kanaLastName === activeScenario.correctKanaLastName;
+                const isKanaFirstOk = kanaFirstName === activeScenario.correctKanaFirstName;
+                if (isLastOk && isFirstOk && isKanaLastOk && isKanaFirstOk) {
+                    showAlert("🎉 完全正解です！\n漢字もフリガナもバッチリ聞き取れました！\n\n（会話ログが表示されました）");
+                } else {
+                    showAlert(`❌ 不正解の項目があります...\n\n【あなたの入力】\nかな：${kanaLastName} ${kanaFirstName}\n漢字：${lastName} ${firstName}\n\nAIにもう一度質問してみましょう！\n\n（会話ログが表示されました）`);
+                }
+            } else if (modeInput === "媒体聴取") {
+                const selectedMedia = document.getElementById('mainMediaCategory')?.value || "";
+                const selectedProduct = document.getElementById('mainProductCategory')?.value || "";
+                const enteredMediaCode = document.getElementById('mainMediaCode')?.value.trim() || "";
+                if (!selectedMedia || !selectedProduct || !enteredMediaCode) { showAlert("商材、媒体種類、媒体番号のすべてを入力（選択）してください。"); return; }
+                const isMediaOk = selectedMedia === activeScenario.correctMedia;
+                const isProductOk = selectedProduct === activeScenario.correctProduct;
+                const isMediaCodeOk = enteredMediaCode === activeScenario.correctMediaCode;
+                if (isMediaOk && isProductOk && isMediaCodeOk) {
+                    showAlert("🎉 完全正解です！\n媒体も商材も媒体番号もバッチリ聞き取れました！\n\n（会話ログが表示されました）");
+                } else {
+                    showAlert(`❌ 不正解の項目があります...\n\n【あなたの入力・選択】\n商材：${selectedProduct}\n媒体種類：${selectedMedia}\n媒体番号：${enteredMediaCode}\n\n【正解】\n商材：${activeScenario.correctProduct}\n媒体種類：${activeScenario.correctMedia}\n媒体番号：${activeScenario.correctMediaCode}\n\nAIにもう一度質問してみましょう！\n\n（会話ログが表示されました）`);
+                }
+            }
+        });
+
+        document.getElementById('btnSearchMedia')?.addEventListener('click', () => {
+            const m = document.getElementById('mediaSearchModal'); if(m) m.style.display = 'flex';
+            renderMediaSearchResult(mediaMasterData);
+        });
+        document.getElementById('btnCloseMediaSearch')?.addEventListener('click', () => { const m = document.getElementById('mediaSearchModal'); if(m) m.style.display = 'none'; });
+        document.getElementById('btnCancelMediaSearch')?.addEventListener('click', () => { const m = document.getElementById('mediaSearchModal'); if(m) m.style.display = 'none'; });
+
+        document.getElementById('btnExecSearch')?.addEventListener('click', () => {
+            const cat = document.getElementById('searchMediaCategory')?.value;
+            const code = document.getElementById('searchMediaCode')?.value.trim();
+            const prod = document.getElementById('searchProductCategory')?.value;
+            const prog = document.getElementById('searchMediaProgram')?.value.trim();
+            const filtered = mediaMasterData.filter(m => {
+                if (cat && m.category !== cat) return false;
+                if (code && !m.code.includes(code)) return false;
+                if (prod && m.product !== prod) return false;
+                if (prog && !m.program.includes(prog)) return false;
+                return true;
+            });
+            renderMediaSearchResult(filtered);
+        });
+
+        document.getElementById('btnSelectMedia')?.addEventListener('click', () => {
+            if (!selectedMediaRowData) return;
+            const mc = document.getElementById('mainMediaCode'); if(mc) mc.value = selectedMediaRowData.code;
+            const mn = document.getElementById('mainMediaName'); if(mn) mn.value = `${selectedMediaRowData.station} / ${selectedMediaRowData.program}`;
+            const mca = document.getElementById('mainMediaCategory'); if(mca) mca.value = selectedMediaRowData.category;
+            const mp = document.getElementById('mainProductCategory'); if(mp) mp.value = selectedMediaRowData.product;
+            const mi = document.getElementById('mainIssueDate'); if(mi) mi.value = selectedMediaRowData.date;
+            const mo = document.getElementById('mainOffer'); if(mo) mo.value = selectedMediaRowData.offer;
+            updateProductDropdown(selectedMediaRowData.product);
+            const m = document.getElementById('mediaSearchModal'); if(m) m.style.display = 'none';
+        });
+
+        document.getElementById('btnSelectRecentMedia')?.addEventListener('click', () => {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            const pastMedia = mediaMasterData.filter(m => new Date(m.date).getTime() <= today);
+            if (pastMedia.length === 0) { showAlert("過去の媒体データがありません。"); return; }
+            pastMedia.sort((a, b) => { 
+                const da = new Date(a.date).getTime();
+                const db = new Date(b.date).getTime();
+                if (da !== db) return da < db ? 1 : -1; 
+                if (a.startTime !== b.startTime) return a.startTime < b.startTime ? 1 : -1; 
+                return 0; 
+            });
+            const recent = pastMedia[0];
+            const mc = document.getElementById('mainMediaCode'); if(mc) mc.value = recent.code;
+            const mn = document.getElementById('mainMediaName'); if(mn) mn.value = `${recent.station} / ${recent.program}`;
+            const mca = document.getElementById('mainMediaCategory'); if(mca) mca.value = recent.category;
+            const mpc = document.getElementById('mainProductCategory'); if(mpc) mpc.value = recent.product;
+            const mid = document.getElementById('mainIssueDate'); if(mid) mid.value = recent.date;
+            const mo = document.getElementById('mainOffer'); if(mo) mo.value = recent.offer;
+            updateProductDropdown(recent.product);
+            const m = document.getElementById('mediaSearchModal'); if(m) m.style.display = 'none';
+        });
+
+        document.getElementById('mainProductCategory')?.addEventListener('change', (e) => { updateProductDropdown(e.target.value); });
+
+        document.getElementById('btnAddProduct')?.addEventListener('click', () => {
+            const code = document.getElementById('selectOrderProduct')?.value;
+            const qty = parseInt(document.getElementById('selectOrderQty')?.value || "1", 10);
+            if (!code) { showAlert("申込商品を選択してください。"); return; }
+            const product = productMasterData.find(p => p.code === code);
+            if (product) {
+                const groupId = Date.now().toString();
+                let itemShippingFee = product.shippingFee;
+                if (product.freeShippingThreshold && qty >= product.freeShippingThreshold) itemShippingFee = 0;
+                orderDetails.push({ groupId, isMain: true, code: product.code, name: product.name, price: product.price, qty, shippingFee: itemShippingFee, rowTotal: product.price * qty });
+                if (product.autoAddItems?.length > 0) {
+                    product.autoAddItems.forEach(item => {
+                        if (qty >= item.minQty) {
+                            let itemQty = item.qtyMultiplier ? qty * item.qtyMultiplier : 1;
+                            if (item.fixedQty) itemQty = item.fixedQty;
+                            orderDetails.push({ groupId, isMain: false, code: item.code, name: item.name, price: item.unitPrice, qty: itemQty, shippingFee: 0, rowTotal: item.unitPrice * itemQty });
+                        }
+                    });
+                }
+                renderOrderDetails();
+                const soq = document.getElementById('selectOrderQty'); if(soq) soq.value = "1";
+            }
+        });
+
+        document.getElementById('btnClearProducts')?.addEventListener('click', () => {
+            if (orderDetails.length === 0) return;
+            showConfirm("入力した商品をすべて削除しますか？", () => { orderDetails = []; renderOrderDetails(); });
+        });
+
+        document.getElementById('btnTestVoice')?.addEventListener('click', async (e) => {
+            const btn = e.currentTarget; unlockAudio();
+            const firstLine = document.getElementById('uiFirstLine')?.value.trim() || "こんにちは、これはテスト音声です。こんな感じの声になります。";
+            let extraToppings = [];
+            const cbIds = [
+                {id:'uiExtraCough',   val:"coughing frequently"},
+                {id:'uiExtraHusky',   val:"speaking in a husky raspy voice"},
+                {id:'uiExtraTremble', val:"with a trembling shaky voice"},
+                {id:'uiExtraThroat',  val:"clearing throat occasionally"},
+                {id:'uiExtraBreath',  val:"sounding short of breath"},
+                {id:'uiExtraWhisper', val:"speaking very softly"},
+                {id:'uiExtraPause',   val:"taking long pauses between words"},
+                {id:'uiExtraStutter', val:"stuttering and hesitating"},
+                {id:'uiExtraSlow',    val:"speaking extremely slowly"},
+                {id:'uiExtraRepeat',  val:"repeating the same phrases"},
+                {id:'uiExtraRehear',  val:"frequently asking to repeat things"},
+                {id:'uiExtraDeaf',    val:"speaking as if hard of hearing"},
+                {id:'uiExtraForget',  val:"going off topic and rambling"},
+                {id:'uiExtraConfuse', val:"mispronouncing numbers and names"},
+                {id:'uiExtraFamily',  val:"trying to check with family members"},
+                {id:'uiExtraPhone',   val:"unfamiliar with phone etiquette"},
+                {id:'uiExtraMutter',  val:"muttering to themselves"},
+                {id:'uiExtraSigh',    val:"sighing occasionally"},
+                {id:'uiExtraAccent',  val:"speaking with a strong regional accent"},
+                {id:'uiExtraFormal',  val:"using overly formal polite language"},
+                {id:'uiExtraLoud',   val:"speaking in an unusually loud voice"},
+                {id:'uiExtraCall',    val:"calling out names during the conversation"},
+                {id:'uiExtraLaugh',   val:"laughing occasionally"},
+                {id:'uiExtraClick',   val:"clicking tongue and expressing frustration"},
+            ];
+            cbIds.forEach(c => { const el = document.getElementById(c.id); if(el && el.checked) extraToppings.push(c.val); });
+            const toppingStr = extraToppings.length > 0 ? " who is " + extraToppings.join(" and ") : "";
+            const voiceModelParts = (document.getElementById('uiVoiceModel')?.value || "Leda|woman").split('|');
+            const testScenario = {
+                voiceName: voiceModelParts[0],
+                voicePrefix: `Say with a ${document.getElementById('uiQuality')?.value||""}, ${document.getElementById('uiEmotion')?.value||""} voice of a Japanese ${voiceModelParts[1]} ${document.getElementById('uiAge')?.value||""}${toppingStr}:`
+            };
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = '<svg class="animate-spin -ml-1 mr-2 h-3 w-3 text-blue-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> 準備中...';
+            btn.disabled = true;
+            try {
+                const url = await fetchTTSAudioUrl(firstLine, testScenario); enqueueAudio(url);
+            } catch(err) { showAlert("テスト音声の取得に失敗しました: " + err.message); }
+            finally { btn.innerHTML = originalContent; btn.disabled = false; }
+        });
+
+        document.getElementById('uiPreset')?.addEventListener('change', (e) => {
+            const p = presets[e.target.value]; if (!p) return;
+            const mappings = [
+                {id:'uiVoiceModel', val:p.voiceModel},{id:'uiAge', val:p.age},{id:'uiQuality', val:p.quality},
+                {id:'uiEmotion', val:p.emotion},{id:'uiFirstLine', val:p.firstLine||""},
+                {id:'uiPurpose', val:p.purpose||""},{id:'uiSituation', val:p.situation||""},{id:'uiPersonality', val:p.personality||""},
+                {id:'uiHabits', val:p.habits||""},{id:'uiPronoun', val:p.pronoun||""},{id:'uiEnding', val:p.ending||""}
+            ];
+            mappings.forEach(m => { const el = document.getElementById(m.id); if(el) el.value = m.val; });
+            const cbMappings = [
+                    {id:'uiExtraCough',   word:"coughing"},
+                    {id:'uiExtraHusky',   word:"husky"},
+                    {id:'uiExtraTremble', word:"trembling"},
+                    {id:'uiExtraThroat',  word:"clearing throat"},
+                    {id:'uiExtraBreath',  word:"short of breath"},
+                    {id:'uiExtraWhisper', word:"softly"},
+                    {id:'uiExtraPause',   word:"pauses"},
+                    {id:'uiExtraStutter', word:"stuttering"},
+                    {id:'uiExtraSlow',    word:"extremely slowly"},
+                    {id:'uiExtraRepeat',  word:"repeating"},
+                    {id:'uiExtraRehear',  word:"asking to repeat"},
+                    {id:'uiExtraDeaf',    word:"hard of hearing"},
+                    {id:'uiExtraForget',  word:"rambling"},
+                    {id:'uiExtraConfuse', word:"mispronouncing"},
+                    {id:'uiExtraFamily',  word:"family members"},
+                    {id:'uiExtraPhone',   word:"phone etiquette"},
+                    {id:'uiExtraMutter',  word:"muttering"},
+                    {id:'uiExtraSigh',    word:"sighing"},
+                    {id:'uiExtraAccent',  word:"regional accent"},
+                    {id:'uiExtraFormal',  word:"formal polite"},
+                    {id:'uiExtraLoud',  word:"loud voice"},
+                    {id:'uiExtraCall',    word:"calling out names"},
+                    {id:'uiExtraLaugh',   word:"laughing"},
+                    {id:'uiExtraClick',   word:"frustration"},
+                ];
+            cbMappings.forEach(c => { const el = document.getElementById(c.id); if(el) el.checked = (p.extraTopping||"").includes(c.word); });
+        });
+
+        // ★ 管理画面タブのイベントリスナー
+        document.getElementById('tabBtnScenario')?.addEventListener('click', () => switchAdminTab('scenario'));
+        document.getElementById('tabBtnMedia')?.addEventListener('click', () => switchAdminTab('media'));
+        document.getElementById('tabBtnProduct')?.addEventListener('click', () => switchAdminTab('product'));
+        document.getElementById('tabBtnCharacter')?.addEventListener('click', () => switchAdminTab('character'));
+
+        document.querySelectorAll('input[name="mediaInputType"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                const sf = document.getElementById('mediaSingleForm');
+                const bf = document.getElementById('mediaBulkForm');
+                if (e.target.value === 'single') { sf?.classList.remove('hidden'); bf?.classList.add('hidden'); }
+                else { sf?.classList.add('hidden'); bf?.classList.remove('hidden'); }
+            });
+        });
+
+        document.getElementById('btnAdminClearMedia')?.addEventListener('click', () => {
+            ['admMediaCode','admMediaCategory','admMediaStation','admMediaProgram','admMediaProduct','admMediaDate','admMediaStartTime','admMediaEndTime','admMediaOffer','admMediaDetailTime'].forEach(id => {
+                const el = document.getElementById(id); if(el) el.value = '';
+            });
+        });
+
+        document.getElementById('btnAdminSingleMediaApply')?.addEventListener('click', () => {
+            const code = document.getElementById('admMediaCode')?.value.trim();
+            if (!code) { showAlert("媒体コードは必須です。"); return; }
+            const newData = {
+                code, category: document.getElementById('admMediaCategory')?.value||"",
+                station: document.getElementById('admMediaStation')?.value.trim()||"",
+                program: document.getElementById('admMediaProgram')?.value.trim()||"-",
+                product: document.getElementById('admMediaProduct')?.value||"",
+                date: document.getElementById('admMediaDate')?.value.trim()||"",
+                startTime: document.getElementById('admMediaStartTime')?.value.trim()||"-",
+                endTime: document.getElementById('admMediaEndTime')?.value.trim()||"-",
+                offer: document.getElementById('admMediaOffer')?.value.trim()||"",
+                detailTime: document.getElementById('admMediaDetailTime')?.value.trim()||"-"
+            };
+            const idx = mediaMasterData.findIndex(m => m.code === code);
+            if (idx >= 0) mediaMasterData[idx] = newData; else mediaMasterData.push(newData);
+            renderAdminMediaList(); document.getElementById('btnAdminClearMedia')?.click();
+        });
+
+        document.getElementById('btnAdminBulkMediaApply')?.addEventListener('click', () => {
+            const bmi = document.getElementById('admMediaBulkInput'); if(!bmi) return;
+            const text = bmi.value.trim();
+            if (!text) { showAlert("データが入力されていません。"); return; }
+            const rows = text.split('\n'); let count = 0;
+            rows.forEach(row => {
+                const cols = row.split('\t');
+                if (cols.length >= 10) {
+                    const code = cols[0].trim(); if (!code) return;
+                    const newData = {
+                        code, category: cols[1].trim(), station: cols[2].trim(), program: cols[3].trim()||"-",
+                        product: cols[4].trim(), date: cols[5].trim(), startTime: cols[6].trim()||"-", endTime: cols[7].trim()||"-",
+                        offer: cols[8].trim(), detailTime: cols[9].trim()||"-"
+                    };
+                    const idx = mediaMasterData.findIndex(m => m.code === code);
+                    if (idx >= 0) mediaMasterData[idx] = newData; else mediaMasterData.push(newData);
+                    count++;
+                }
+            });
+            if (count > 0) {
+                renderAdminMediaList(); bmi.value = '';
+                showAlert(`${count}件のデータを一覧に反映しました。\n※最終的な保存は右下の「保存する」ボタンを押してください。`);
+            } else { showAlert("有効なデータが見つかりませんでした。\n列の順番とタブ区切り(Excelのコピー)になっているか確認してください。"); }
+        });
+
+        // ==============================
+        // ★ 商品管理
+        // ==============================
+
+        document.getElementById('btnAddAutoItem')?.addEventListener('click', () => {
+            autoItemsBuffer.push({ type:'gift', name:'', code:'', unitPrice:0, minQty:1, fixedQty:1 });
+            renderAutoItemList();
+        });
+
+        window.editAdminProduct = function(code) {
+            const p = productMasterData.find(x => x.code === code); if (!p) return;
+            const f = document.getElementById;
+            f('admProdCategory').value     = p.category || '';
+            f('admProdCode').value         = p.code || '';
+            f('admProdName').value         = p.name || '';
+            f('admProdPrice').value        = p.price || 0;
+            f('admProdShipping').value     = p.shippingFee || 0;
+            f('admProdFreeShipping').value = p.freeShippingThreshold || 0;
+            f('admProdMaxQty').value       = p.maxQty !== null && p.maxQty !== undefined ? p.maxQty : '';
+            f('admProdSortOrder').value    = p.sortOrder !== undefined ? p.sortOrder : '';
+            autoItemsBuffer = JSON.parse(JSON.stringify(p.autoAddItems || []));
+            renderAutoItemList();
+        };
+
+        window.deleteAdminProduct = function(code) {
+            showConfirm(`商品コード「${code}」を削除しますか？`, () => {
+                productMasterData = productMasterData.filter(x => x.code !== code);
+                renderAdminProductList();
+            });
+        };
+
+        document.getElementById('btnAdminClearProduct')?.addEventListener('click', () => {
+            ['admProdCategory','admProdCode','admProdName','admProdPrice','admProdShipping','admProdFreeShipping','admProdMaxQty','admProdSortOrder'].forEach(id => {
+                const el = document.getElementById(id); if(el) el.value = '';
+            });
+            autoItemsBuffer = [];
+            renderAutoItemList();
+        });
+
+        document.getElementById('btnAdminProductApply')?.addEventListener('click', () => {
+            const code = document.getElementById('admProdCode')?.value.trim();
+            if (!code) { showAlert("商品コードは必須です。"); return; }
+            const newProduct = {
+                category:             document.getElementById('admProdCategory')?.value || '',
+                code:                 code,
+                name:                 document.getElementById('admProdName')?.value.trim() || '',
+                price:                Number(document.getElementById('admProdPrice')?.value || 0),
+                shippingFee:          Number(document.getElementById('admProdShipping')?.value || 0),
+                freeShippingThreshold:Number(document.getElementById('admProdFreeShipping')?.value || 0),
+                maxQty:     document.getElementById('admProdMaxQty')?.value !== '' ? Number(document.getElementById('admProdMaxQty')?.value) : null,
+                sortOrder:  document.getElementById('admProdSortOrder')?.value !== '' ? Number(document.getElementById('admProdSortOrder')?.value) : 0,
+                autoAddItems: JSON.parse(JSON.stringify(autoItemsBuffer))
+            };
+            const idx = productMasterData.findIndex(p => p.code === code);
+            if (idx >= 0) productMasterData[idx] = newProduct; else productMasterData.push(newProduct);
+            renderAdminProductList();
+            document.getElementById('btnAdminClearProduct')?.click();
+            updateProductDropdown(document.getElementById('mainProductCategory')?.value || '');
+        });
+
+        // ==============================
+        // ★ キャラクター管理
+        // ==============================
+
+        window.editAdminCharacter = function(key) {
+            const p = presets[key]; if (!p) return;
+            const mappings = [
+                ['admCharKey', key], ['admCharName', p.name||''], ['admCharVoiceModel', p.voiceModel||'Leda|woman'],
+                ['admCharAge', p.age||'in their 70s'], ['admCharQuality', p.quality||'gentle and natural'],
+                ['admCharEmotion', p.emotion||'at a normal pace'],
+                ['admCharPronoun', p.pronoun||''], ['admCharEnding', p.ending||''],
+                ['admCharFirstLine', p.firstLine||''], ['admCharPurpose', p.purpose||''],
+                ['admCharSituation', p.situation||''], ['admCharPersonality', p.personality||''],
+                ['admCharHabits', p.habits||'']
+            ];
+            mappings.forEach(([id, val]) => { const el = document.getElementById(id); if(el) el.value = val; });
+            const charCbMap = [
+                {id:'admCharExtraCough',   word:"coughing"},
+                {id:'admCharExtraHusky',   word:"husky"},
+                {id:'admCharExtraTremble', word:"trembling"},
+                {id:'admCharExtraThroat',  word:"clearing throat"},
+                {id:'admCharExtraBreath',  word:"short of breath"},
+                {id:'admCharExtraWhisper', word:"softly"},
+                {id:'admCharExtraPause',   word:"pauses"},
+                {id:'admCharExtraStutter', word:"stuttering"},
+                {id:'admCharExtraSlow',    word:"extremely slowly"},
+                {id:'admCharExtraRepeat',  word:"repeating"},
+                {id:'admCharExtraRehear',  word:"asking to repeat"},
+                {id:'admCharExtraDeaf',    word:"hard of hearing"},
+                {id:'admCharExtraForget',  word:"rambling"},
+                {id:'admCharExtraConfuse', word:"mispronouncing"},
+                {id:'admCharExtraFamily',  word:"family members"},
+                {id:'admCharExtraPhone',   word:"phone etiquette"},
+                {id:'admCharExtraMutter',  word:"muttering"},
+                {id:'admCharExtraSigh',    word:"sighing"},
+                {id:'admCharExtraAccent',  word:"regional accent"},
+                {id:'admCharExtraFormal',  word:"formal polite"},
+                {id:'admCharExtraLoud',  word:"loud voice"},
+                {id:'admCharExtraCall',    word:"calling out names"},
+                {id:'admCharExtraLaugh',   word:"laughing"},
+                {id:'admCharExtraClick',   word:"frustration"},
+            ];
+            charCbMap.forEach(c => { const el = document.getElementById(c.id); if(el) el.checked = (p.extraTopping||'').includes(c.word); });
+        };
+
+        window.deleteAdminCharacter = function(key) {
+            showConfirm(`キャラクター「${key}」を削除しますか？`, () => {
+                delete presets[key];
+                renderAdminCharacterList();
+                renderPresetOptions();
+            });
+        };
+
+        document.getElementById('btnAdminClearCharacter')?.addEventListener('click', () => {
+            ['admCharKey','admCharName','admCharPronoun','admCharEnding',
+             'admCharFirstLine','admCharPurpose','admCharSituation','admCharPersonality','admCharHabits'
+            ].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+            ['admCharExtraCough','admCharExtraHusky','admCharExtraTremble','admCharExtraThroat',
+             'admCharExtraBreath','admCharExtraWhisper','admCharExtraPause','admCharExtraStutter',
+             'admCharExtraSlow','admCharExtraRepeat','admCharExtraRehear','admCharExtraDeaf',
+             'admCharExtraForget','admCharExtraConfuse','admCharExtraFamily','admCharExtraPhone',
+             'admCharExtraMutter','admCharExtraSigh','admCharExtraAccent','admCharExtraFormal',
+             'admCharExtraLoud','admCharExtraCall','admCharExtraLaugh','admCharExtraClick'
+            ].forEach(id => { const el = document.getElementById(id); if(el) el.checked = false; });
+        });
+
+        document.getElementById('btnAdminCharacterApply')?.addEventListener('click', () => {
+            let key = document.getElementById('admCharKey')?.value.trim();
+            if (!key) {
+                const ts = Date.now().toString(36);
+                key = 'preset_' + ts;
+                const keyEl = document.getElementById('admCharKey'); if(keyEl) keyEl.value = key;
+            }
+
+            const charCbMap = [
+                {id:'admCharExtraCough',   val:"coughing frequently"},
+                {id:'admCharExtraHusky',   val:"speaking in a husky raspy voice"},
+                {id:'admCharExtraTremble', val:"with a trembling shaky voice"},
+                {id:'admCharExtraThroat',  val:"clearing throat occasionally"},
+                {id:'admCharExtraBreath',  val:"sounding short of breath"},
+                {id:'admCharExtraWhisper', val:"speaking very softly"},
+                {id:'admCharExtraPause',   val:"taking long pauses between words"},
+                {id:'admCharExtraStutter', val:"stuttering and hesitating"},
+                {id:'admCharExtraSlow',    val:"speaking extremely slowly"},
+                {id:'admCharExtraRepeat',  val:"repeating the same phrases"},
+                {id:'admCharExtraRehear',  val:"frequently asking to repeat things"},
+                {id:'admCharExtraDeaf',    val:"speaking as if hard of hearing"},
+                {id:'admCharExtraForget',  val:"going off topic and rambling"},
+                {id:'admCharExtraConfuse', val:"mispronouncing numbers and names"},
+                {id:'admCharExtraFamily',  val:"trying to check with family members"},
+                {id:'admCharExtraPhone',   val:"unfamiliar with phone etiquette"},
+                {id:'admCharExtraMutter',  val:"muttering to themselves"},
+                {id:'admCharExtraSigh',    val:"sighing occasionally"},
+                {id:'admCharExtraAccent',  val:"speaking with a strong regional accent"},
+                {id:'admCharExtraFormal',  val:"using overly formal polite language"},
+                {id:'admCharExtraLoud',   val:"speaking in an unusually loud voice"},
+                {id:'admCharExtraCall',    val:"calling out names during the conversation"},
+                {id:'admCharExtraLaugh',   val:"laughing occasionally"},
+                {id:'admCharExtraClick',   val:"clicking tongue and expressing frustration"},
+            ];
+            const charToppings = [];
+            charCbMap.forEach(c => { const el = document.getElementById(c.id); if(el && el.checked) charToppings.push(c.val); });
+
+            presets[key] = {
+                name:        document.getElementById('admCharName')?.value.trim() || '',
+                voiceModel:  document.getElementById('admCharVoiceModel')?.value || 'Leda|woman',
+                age:         document.getElementById('admCharAge')?.value || 'in their 70s',
+                quality:     document.getElementById('admCharQuality')?.value || 'gentle and natural',
+                emotion:     document.getElementById('admCharEmotion')?.value || 'at a normal pace',
+                extraTopping:charToppings.join(' and '),
+                firstLine:   document.getElementById('admCharFirstLine')?.value.trim() || '',
+                purpose:     document.getElementById('admCharPurpose')?.value.trim() || '',
+                situation:   document.getElementById('admCharSituation')?.value.trim() || '',
+                personality: document.getElementById('admCharPersonality')?.value.trim() || '',
+                habits:      document.getElementById('admCharHabits')?.value.trim() || '',
+                pronoun:     document.getElementById('admCharPronoun')?.value.trim() || '',
+                ending:      document.getElementById('admCharEnding')?.value.trim() || '',
+            };
+            renderAdminCharacterList();
+            renderPresetOptions();
+            document.getElementById('btnAdminClearCharacter')?.click();
+        });
+
+        document.getElementById('btnSaveAdmin')?.addEventListener('click', () => {
+            const statusEl = document.getElementById('admSaveStatus');
+            if (currentAdminTab === 'scenario') {
+                const mode = document.getElementById('admMode')?.value||"";
+                const level = document.getElementById('admLevel')?.value||"";
+                let extraToppings = [];
+                const checkboxes = [
+                    {id:'uiExtraCough',   val:"coughing frequently"},
+                    {id:'uiExtraHusky',   val:"speaking in a husky raspy voice"},
+                    {id:'uiExtraTremble', val:"with a trembling shaky voice"},
+                    {id:'uiExtraThroat',  val:"clearing throat occasionally"},
+                    {id:'uiExtraBreath',  val:"sounding short of breath"},
+                    {id:'uiExtraWhisper', val:"speaking very softly"},
+                    {id:'uiExtraPause',   val:"taking long pauses between words"},
+                    {id:'uiExtraStutter', val:"stuttering and hesitating"},
+                    {id:'uiExtraSlow',    val:"speaking extremely slowly"},
+                    {id:'uiExtraRepeat',  val:"repeating the same phrases"},
+                    {id:'uiExtraRehear',  val:"frequently asking to repeat things"},
+                    {id:'uiExtraDeaf',    val:"speaking as if hard of hearing"},
+                    {id:'uiExtraForget',  val:"going off topic and rambling"},
+                    {id:'uiExtraConfuse', val:"mispronouncing numbers and names"},
+                    {id:'uiExtraFamily',  val:"trying to check with family members"},
+                    {id:'uiExtraPhone',   val:"unfamiliar with phone etiquette"},
+                    {id:'uiExtraMutter',  val:"muttering to themselves"},
+                    {id:'uiExtraSigh',    val:"sighing occasionally"},
+                    {id:'uiExtraAccent',  val:"speaking with a strong regional accent"},
+                    {id:'uiExtraFormal',  val:"using overly formal polite language"},
+                    {id:'uiExtraLoud',   val:"speaking in an unusually loud voice"},
+                    {id:'uiExtraCall',    val:"calling out names during the conversation"},
+                    {id:'uiExtraLaugh',   val:"laughing occasionally"},
+                    {id:'uiExtraClick',   val:"clicking tongue and expressing frustration"},
+                ];
+                checkboxes.forEach(c => { const el = document.getElementById(c.id); if(el && el.checked) extraToppings.push(c.val); });
+                const toppingStr = extraToppings.length > 0 ? " who is " + extraToppings.join(" and ") : "";
+                const voiceModelParts = (document.getElementById('uiVoiceModel')?.value||"Leda|woman").split('|');
+                const newScenario = {
+                    correctLastName: document.getElementById('admCorrectLast')?.value.trim()||"",
+                    correctFirstName: document.getElementById('admCorrectFirst')?.value.trim()||"",
+                    correctKanaLastName: document.getElementById('admKanaLast')?.value.trim()||"",
+                    correctKanaFirstName: document.getElementById('admKanaFirst')?.value.trim()||"",
+                    correctMedia: document.getElementById('admCorrectMedia')?.value.trim()||"",
+                    correctProduct: document.getElementById('admCorrectProduct')?.value.trim()||"",
+                    correctMediaCode: document.getElementById('admCorrectMediaCode')?.value.trim()||"",
+                    voiceName: voiceModelParts[0],
+                    voicePrefix: `Say with a ${document.getElementById('uiQuality')?.value||""}, ${document.getElementById('uiEmotion')?.value||""} voice of a Japanese ${voiceModelParts[1]} ${document.getElementById('uiAge')?.value||""}${toppingStr}:`,
+                    textStyle: `回答の文頭で「ええと」は省いてください。一人称は「${document.getElementById('uiPronoun')?.value||""}」、語尾は「${document.getElementById('uiEnding')?.value||""}」。`,
+                    profile: `目的：${document.getElementById('uiPurpose')?.value||""}\n背景：${document.getElementById('uiSituation')?.value||""}\n性格：${document.getElementById('uiPersonality')?.value||""}`,
+                    firstLine: document.getElementById('uiFirstLine')?.value.trim()||""
+                };
+                if (!newScenario.firstLine) { showAlert("第一声は必須です。"); return; }
+                if (!scenarios[mode]) scenarios[mode] = {};
+                if (!scenarios[mode][level]) scenarios[mode][level] = [];
+                scenarios[mode][level].push(newScenario);
+                if(statusEl) statusEl.textContent = "保存中...";
+                if (GAS_API_URL && GAS_API_URL.startsWith('http')) {
+                    fetch(GAS_API_URL, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify({action:"saveScenario", mode, level, scenario: newScenario}) })
+                        .then(r => r.json())
+                        .then(result => {
+                            if(result.status==="success") {
+                                if(statusEl) statusEl.textContent = "保存完了！";
+                                setTimeout(() => { document.getElementById('adminModal').style.display='none'; if(statusEl) statusEl.textContent=""; }, 1500);
+                            } else { throw new Error(result.message); }
+                        })
+                        .catch(e => { showAlert("保存に失敗しました: "+e.message); if(statusEl) statusEl.textContent="保存エラー"; });
+                } else {
+                    if(statusEl) statusEl.textContent = "一時保存完了（ローカル）";
+                    setTimeout(() => { document.getElementById('adminModal').style.display='none'; if(statusEl) statusEl.textContent=""; }, 2000);
+                }
+            } else if (currentAdminTab === 'media') {
+                if(statusEl) statusEl.textContent = "保存中...";
+                if (GAS_API_URL && GAS_API_URL.startsWith('http')) {
+                    fetch(GAS_API_URL, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify({action:"saveMedia", mediaMasterData}) })
+                        .then(r => r.json())
+                        .then(result => {
+                            if(result.status==="success") { if(statusEl) statusEl.textContent="全件保存完了！"; setTimeout(()=>{ if(statusEl) statusEl.textContent=""; },2000); }
+                            else { throw new Error(result.message); }
+                        })
+                        .catch(e => { showAlert("保存に失敗しました: "+e.message); if(statusEl) statusEl.textContent="保存エラー"; });
+                } else {
+                    if(statusEl) statusEl.textContent = "一時保存完了（ローカル）";
+                    setTimeout(() => { if(statusEl) statusEl.textContent=""; }, 2000);
+                }
+
+            } else if (currentAdminTab === 'product') {
+                if(statusEl) statusEl.textContent = "保存中...";
+                if (GAS_API_URL && GAS_API_URL.startsWith('http')) {
+                    fetch(GAS_API_URL, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify({action:"saveProduct", productMasterData}) })
+                        .then(r => r.json())
+                        .then(result => {
+                            if(result.status==="success") { if(statusEl) statusEl.textContent="保存完了！"; setTimeout(()=>{ if(statusEl) statusEl.textContent=""; },2000); }
+                            else { throw new Error(result.message); }
+                        })
+                        .catch(e => { showAlert("保存に失敗しました: "+e.message); if(statusEl) statusEl.textContent="保存エラー"; });
+                } else {
+                    if(statusEl) statusEl.textContent = "一時保存完了（ローカル）";
+                    setTimeout(() => { if(statusEl) statusEl.textContent=""; }, 2000);
+                }
+
+            } else if (currentAdminTab === 'character') {
+                if(statusEl) statusEl.textContent = "保存中...";
+                if (GAS_API_URL && GAS_API_URL.startsWith('http')) {
+                    fetch(GAS_API_URL, { method:"POST", headers:{"Content-Type":"text/plain"}, body: JSON.stringify({action:"saveCharacterTemplates", characterTemplates: presets}) })
+                        .then(r => r.json())
+                        .then(result => {
+                            if(result.status==="success") { if(statusEl) statusEl.textContent="保存完了！"; setTimeout(()=>{ if(statusEl) statusEl.textContent=""; },2000); }
+                            else { throw new Error(result.message); }
+                        })
+                        .catch(e => { showAlert("保存に失敗しました: "+e.message); if(statusEl) statusEl.textContent="保存エラー"; });
+                } else {
+                    if(statusEl) statusEl.textContent = "一時保存完了（ローカル）";
+                    setTimeout(() => { if(statusEl) statusEl.textContent=""; }, 2000);
+                }
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+        initApp();
+    }
+</script>
+
+</body>
+</html>
